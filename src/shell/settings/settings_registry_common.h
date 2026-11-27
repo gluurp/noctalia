@@ -67,6 +67,8 @@ namespace settings::registry {
   int radiusStepperFallback(const std::optional<double>& value);
   std::string_view barAutoHideMode(bool autoHide, bool smartAutoHide);
   SelectSetting autoHideModeSelect(std::string_view mode, std::vector<std::string> smartPath);
+  std::string_view barWorkspaceSwitchMode(bool showOnSwitch, bool hideOnSwitch);
+  SelectSetting workspaceSwitchSelect(std::string_view mode, std::vector<std::string> hidePath);
   // What the dead zone does for a gesture nobody has bound, shown as the row's placeholder so an
   // empty field never reads as "does nothing".
   std::string deadZoneDefault(noctalia::bar::Gesture gesture);

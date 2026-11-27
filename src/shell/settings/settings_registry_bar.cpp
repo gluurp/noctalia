@@ -60,21 +60,111 @@ namespace settings::registry {
         };
         entries.push_back(std::move(e));
       }
+      {
+        auto e = makeEntry(
+            section, "effects", tr("settings.schema.bar.animation-duration.label"),
+            tr("settings.schema.bar.animation-duration.description"), path("animation_duration_ms"),
+            StepperSetting{
+                .value = bar.animationDurationMs,
+                .minValue = static_cast<int>(noctalia::config::schema::kBarAnimationDurationMsRange.min.value()),
+                .maxValue = static_cast<int>(noctalia::config::schema::kBarAnimationDurationMsRange.max.value()),
+                .step = static_cast<int>(noctalia::config::schema::kBarAnimationDurationMsRange.step.value()),
+                .valueSuffix = "ms",
+            },
+            "autohide animation speed duration slide fade"
+        );
+        e.visibleWhen = [barName = bar.name](const Config& c) {
+          const BarConfig* b = findBar(c, barName);
+          return b != nullptr && b->isAutoHideEnabled();
+        };
+        entries.push_back(std::move(e));
+      }
       const SettingVisibility autoHideOn = [barName = bar.name](const Config& c) {
         const BarConfig* b = findBar(c, barName);
         return b != nullptr && b->isAutoHideEnabled();
       };
       {
         auto e = makeEntry(
-            section, "general", tr("settings.schema.bar.show-on-workspace-switch.label"),
-            tr("settings.schema.bar.show-on-workspace-switch.description"), path("show_on_workspace_switch"),
-            ToggleSetting{bar.showOnWorkspaceSwitch}, "workspace reveal peek autohide"
+            section, "general", tr("settings.schema.bar.workspace-switch.label"),
+            tr("settings.schema.bar.workspace-switch.description"), path("show_on_workspace_switch"),
+            workspaceSwitchSelect(
+                barWorkspaceSwitchMode(bar.showOnWorkspaceSwitch, bar.hideOnWorkspaceSwitch),
+                path("hide_on_workspace_switch")
+            ),
+            "workspace switch reveal peek hide autohide"
+        );
+        e.visibleWhen = [barName = bar.name](const Config& c) {
+          const BarConfig* b = findBar(c, barName);
+          return b != nullptr && b->isAutoHideEnabled() && !b->smartAutoHide;
+        };
+        entries.push_back(std::move(e));
+      }
+      {
+        auto e = makeEntry(
+            section, "general", tr("settings.schema.bar.reveal-on-super.label"),
+            tr("settings.schema.bar.reveal-on-super.description"), path("reveal_on_super"),
+            enumSelect(kBarSuperReveals, bar.revealOnSuper), "super key hold reveal"
         );
         e.visibleWhen = autoHideOn;
         entries.push_back(std::move(e));
       }
+      {
+        auto e = makeEntry(
+            section, "general", tr("settings.schema.bar.reveal-on-super-delay.label"),
+            tr("settings.schema.bar.reveal-on-super-delay.description"), path("reveal_on_super_delay_ms"),
+            StepperSetting{
+                .value = bar.revealOnSuperDelayMs,
+                .minValue = static_cast<int>(noctalia::config::schema::kBarRevealOnSuperDelayMsRange.min.value()),
+                .maxValue = static_cast<int>(noctalia::config::schema::kBarRevealOnSuperDelayMsRange.max.value()),
+                .step = static_cast<int>(noctalia::config::schema::kBarRevealOnSuperDelayMsRange.step.value()),
+                .valueSuffix = "ms",
+            },
+            "super hold delay"
+        );
+        e.visibleWhen = [barName = bar.name](const Config& c) {
+          const BarConfig* b = findBar(c, barName);
+          return b != nullptr && b->isAutoHideEnabled() && b->revealOnSuper != BarSuperReveal::Off;
+        };
+        entries.push_back(std::move(e));
+      }
+      {
+        auto e = makeEntry(
+            section, "general", tr("settings.schema.bar.reveal-on-super-reset.label"),
+            tr("settings.schema.bar.reveal-on-super-reset.description"),
+            path("reveal_on_super_reset_on_workspace_change"), ToggleSetting{bar.resetSuperRevealOnWorkspaceChange},
+            "super hold delay workspace scroll reset"
+        );
+        e.visibleWhen = [barName = bar.name](const Config& c) {
+          const BarConfig* b = findBar(c, barName);
+          return b != nullptr && b->isAutoHideEnabled() && b->revealOnSuper != BarSuperReveal::Off
+              && b->revealOnSuperDelayMs > 0;
+        };
+        entries.push_back(std::move(e));
+      }
+      {
+        auto e = makeEntry(
+            section, "general", tr("settings.schema.bar.edge-reveal.label"),
+            tr("settings.schema.bar.edge-reveal.description"), path("edge_reveal"),
+            ToggleSetting{bar.edgeReveal}, "edge pointer reveal"
+        );
+        e.visibleWhen = autoHideOn;
+        entries.push_back(std::move(e));
+      }
+      {
+        auto e = makeEntry(
+            section, "general", tr("settings.schema.bar.smart-auto-hide-workspaces.label"),
+            tr("settings.schema.bar.smart-auto-hide-workspaces.description"),
+            path("smart_auto_hide_workspaces"), ListSetting{.items = bar.smartAutoHideWorkspaces},
+            "smart auto hide overlay special workspace"
+        );
+        e.visibleWhen = [barName = bar.name](const Config& c) {
+          const BarConfig* b = findBar(c, barName);
+          return b != nullptr && b->smartAutoHide;
+        };
+        entries.push_back(std::move(e));
+      }
       entries.push_back(makeEntry(
-          section, "general", tr("settings.schema.shared.reserve-space.label"),
+          section, "layout", tr("settings.schema.shared.reserve-space.label"),
           tr("settings.schema.bar.reserve-space.description"), path("reserve_space"), ToggleSetting{bar.reserveSpace},
           "exclusive zone"
       ));
@@ -84,7 +174,7 @@ namespace settings::registry {
       };
       {
         auto e = makeEntry(
-            section, "general", tr("settings.schema.bar.auto-hide-reserve-space.label"),
+            section, "layout", tr("settings.schema.bar.auto-hide-reserve-space.label"),
             tr("settings.schema.bar.auto-hide-reserve-space.description"), path("auto_hide_reserve_space"),
             ToggleSetting{bar.autoHideReserveSpace}, "autohide immersive exclusive zone"
         );
@@ -92,7 +182,7 @@ namespace settings::registry {
         entries.push_back(std::move(e));
       }
       entries.push_back(makeEntry(
-          section, "general", tr("settings.schema.bar.layer.label"), tr("settings.schema.bar.layer.description"),
+          section, "layout", tr("settings.schema.bar.layer.label"), tr("settings.schema.bar.layer.description"),
           path("layer"),
           asSegmented(plainSelect(
               {{"top", "settings.options.layer.top"},

@@ -135,6 +135,35 @@ namespace settings::registry {
     return select;
   }
 
+  std::string_view barWorkspaceSwitchMode(bool showOnSwitch, bool hideOnSwitch) {
+    if (hideOnSwitch) {
+      return "hide";
+    }
+    if (showOnSwitch) {
+      return "peek";
+    }
+    return "ignore";
+  }
+
+  SelectSetting workspaceSwitchSelect(std::string_view mode, std::vector<std::string> hidePath) {
+    auto select = asSegmented(plainSelect(
+        {{"peek", "settings.options.bar.workspace-switch.peek"},
+         {"hide", "settings.options.bar.workspace-switch.hide"},
+         {"ignore", "settings.options.bar.workspace-switch.ignore"}},
+        mode
+    ));
+    select.linkedPath = std::move(hidePath);
+    select.groupedCommit = [](std::string_view value, const std::vector<std::string>& primaryPath) {
+      auto companionPath = primaryPath;
+      companionPath.back() = "hide_on_workspace_switch";
+      return std::vector<std::pair<std::vector<std::string>, ConfigOverrideValue>>{
+          {primaryPath, ConfigOverrideValue{value == "peek"}},
+          {std::move(companionPath), ConfigOverrideValue{value == "hide"}},
+      };
+    };
+    return select;
+  }
+
   SelectSetting positionSelect(std::string_view selected) {
     return asSegmented(plainSelect(
         {{"top", "settings.options.edge.top"},
