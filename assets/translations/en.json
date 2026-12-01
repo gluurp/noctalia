@@ -2242,7 +2242,7 @@
           "description": "Cast the global surface shadow from the bar"
         },
         "workspace-switch": {
-          "description": "What the bar does when the active workspace changes. Peek briefly reveals it, Hide hides it immediately, Ignore leaves it as is. Only applies to plain auto-hide.",
+          "description": "What the bar does when the active workspace changes. Peek briefly reveals it once switching settles, Hide hides it immediately, Ignore leaves it as is. While Super is held, a switch restarts the Reveal Delay, so a Super+scroll reveals the bar when scrolling stops. Only applies to plain auto-hide.",
           "label": "On Workspace Switch"
         },
         "reveal-on-super": {
@@ -2255,10 +2255,6 @@
         "reveal-on-super-delay": {
           "description": "Wait this long after Super is pressed before revealing the bar, so quick shortcuts do not flash it",
           "label": "Reveal Delay"
-        },
-        "reveal-on-super-reset": {
-          "description": "Restart the Super hold delay whenever the active workspace changes, so Super+scroll does not reveal the bar until scrolling stops",
-          "label": "Restart Super Delay on Workspace Change"
         },
         "edge-reveal": {
           "description": "Reveal a hidden bar when the pointer reaches its screen edge",

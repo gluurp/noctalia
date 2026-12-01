@@ -1731,7 +1731,10 @@ void Bar::onWorkspaceChanged() {
         && now - instance->superDismissedAt > std::chrono::milliseconds(300)) {
       instance->superDismissed = false;
     }
-    if (instance->superPending && instance->barConfig.resetSuperRevealOnWorkspaceChange) {
+    // A workspace switch during a Super hold is a scroll: restart the pending
+    // reveal so the bar appears once the scrolling stops. Peek/Hide/Ignore only
+    // decide what a normal switch does.
+    if (instance->superPending) {
       startSuperRevealTimer(*instance);
     }
   }
@@ -1753,7 +1756,7 @@ void Bar::onWorkspaceChanged() {
 
   if (anyChanged) {
     // Hide mode also applies while Super is held. Returning to the pending
-    // state lets Reset Hold Timer restart the reveal after the scroll stops.
+    // state lets the Reveal Delay restart the reveal after the scroll stops.
     for (const auto& instanceUp : m_instances) {
       BarInstance* instance = instanceUp.get();
       if (instance == nullptr || !instance->superHeld || !instance->barConfig.hideOnWorkspaceSwitch
@@ -1763,7 +1766,7 @@ void Bar::onWorkspaceChanged() {
       instance->superHeld = false;
       instance->ipcLayoutReleased = false;
       instance->autoHideDelayTimer.stop();
-      if (instance->barConfig.resetSuperRevealOnWorkspaceChange) {
+      if (instance->barConfig.revealOnSuperDelayMs > 0) {
         instance->superPending = true;
         startSuperRevealTimer(*instance);
       } else {
@@ -1890,6 +1893,7 @@ void Bar::applyPendingWorkspaceReveal() {
       if (instance == nullptr
           || instance->outputName != outputName
           || instance->superHeld
+          || instance->superPending
           || instance->superDismissed
           || !instance->barConfig.enabled
           || !instance->barConfig.isAutoHideEnabled()

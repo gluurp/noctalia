@@ -125,7 +125,6 @@ struct BarMonitorOverride {
   std::optional<bool> hideOnWorkspaceSwitch;
   std::optional<BarSuperReveal> revealOnSuper;
   std::optional<std::int32_t> revealOnSuperDelayMs;
-  std::optional<bool> resetSuperRevealOnWorkspaceChange;
   std::optional<bool> edgeReveal;
   std::optional<bool> reserveSpace;
   std::optional<std::string> layer; // top | overlay | auto
@@ -196,19 +195,19 @@ struct BarConfig {
   std::string name = "default";
   std::string position = "top";
   bool enabled = true;
-  bool autoHide = false;             // slide out when the pointer leaves; reveal on edge approach
-  std::int32_t autoHideDelayMs = 0;  // wait after pointer leaves before hiding; 0 hides immediately
+  bool autoHide = false;                  // slide out when the pointer leaves; reveal on edge approach
+  std::int32_t autoHideDelayMs = 0;       // wait after pointer leaves before hiding; 0 hides immediately
   std::int32_t animationDurationMs = 200; // hide/show animation length
-  bool smartAutoHide = false;        // hide while the active workspace has windows; show when it is empty
+  bool smartAutoHide = false;             // hide while the active workspace has windows; show when it is empty
   // Extra overlay workspace keys treated as visible content (empty = every open special).
   std::vector<std::string> smartAutoHideWorkspaces;
-  bool autoHideReserveSpace = false; // with auto_hide/smart_auto_hide: reserve layout only while the bar is visible
-  bool showOnWorkspaceSwitch = true; // with auto_hide: briefly reveal when the active workspace changes
+  bool autoHideReserveSpace = false;  // with auto_hide/smart_auto_hide: reserve layout only while the bar is visible
+  bool showOnWorkspaceSwitch = true;  // with auto_hide: briefly reveal when the active workspace changes
   bool hideOnWorkspaceSwitch = false; // with plain auto_hide: hide on workspace change instead of peeking
   BarSuperReveal revealOnSuper = BarSuperReveal::Off; // reveal while Super is held
   std::int32_t revealOnSuperDelayMs = 0;              // hold Super this long before revealing
-  bool resetSuperRevealOnWorkspaceChange = false;     // restart the hold delay when the workspace changes
-  bool edgeReveal = true;                             // reveal a hidden bar from its screen edge
+  // A workspace change restarts the hold delay while peek or hide reacts to it.
+  bool edgeReveal = true; // reveal a hidden bar from its screen edge
 
   constexpr bool isAutoHideEnabled() const noexcept { return autoHide || smartAutoHide; }
   bool reserveSpace = true;  // reserve compositor exclusive zone; applies with or without auto_hide

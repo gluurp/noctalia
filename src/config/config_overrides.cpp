@@ -199,9 +199,6 @@ namespace {
     if (ovr.revealOnSuperDelayMs) {
       resolved.revealOnSuperDelayMs = *ovr.revealOnSuperDelayMs;
     }
-    if (ovr.resetSuperRevealOnWorkspaceChange) {
-      resolved.resetSuperRevealOnWorkspaceChange = *ovr.resetSuperRevealOnWorkspaceChange;
-    }
     if (ovr.edgeReveal) {
       resolved.edgeReveal = *ovr.edgeReveal;
     }

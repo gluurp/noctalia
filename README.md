@@ -12,15 +12,18 @@ licensed. The `local` branch is based on v5.6.0 and adds five changes:
 4. **Super reveal**: holding Super shows an auto-hidden bar, release hides it
    after a workspace change, the key is read from `/dev/input` (no Hyprland
    binds), and `reveal_on_super_delay_ms` prevents quick shortcuts from
-   flashing the bar. `reveal_on_super_reset_on_workspace_change` restarts that
-   delay when the workspace changes, so Super+scroll does not reveal until
-   scrolling stops. The feature has no effect when auto-hide is off. Smart
+   flashing the bar. A workspace switch restarts that delay while Super is
+   held, so Super+scroll reveals only once scrolling stops. The
+   feature has no effect when auto-hide is off. Smart
    auto-hide treats an open scratchpad/special workspace as visible content,
    per output; `smart_auto_hide_workspaces` can restrict this to named special
    workspaces such as `special:special` or `special:scratchpad`.
-   Settings presents workspace switching as one Peek/Hide/Ignore control;
-   Hide also applies while Super is held, so Super+scroll hides the bar and
-   restarts the reveal delay. Releasing Super while the pointer is over the bar
+   Settings presents workspace switching as one Peek/Hide/Ignore control:
+   Peek reveals the bar briefly once switching settles and defers to a pending
+   Super reveal; Hide hides it immediately and also while Super is held;
+   Ignore leaves the bar alone, so only the Super reveal acts during a scroll.
+   Releasing Super while the
+   pointer is over the bar
    leaves it open for clicks, and the normal pointer-leave path hides it.
    Animation duration moved to Effects, Reserve Space and Wayland Layer moved
    to Layout, and dependent rows hide when auto-hide is off.

@@ -98,9 +98,6 @@ namespace settings {
     if (key == "reveal_on_super_delay_ms") {
       return override->revealOnSuperDelayMs.has_value();
     }
-    if (key == "reveal_on_super_reset_on_workspace_change") {
-      return override->resetSuperRevealOnWorkspaceChange.has_value();
-    }
     if (key == "edge_reveal") {
       return override->edgeReveal.has_value();
     }

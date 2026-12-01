@@ -171,7 +171,6 @@ namespace noctalia::config::schema {
         field(&BarConfig::hideOnWorkspaceSwitch, "hide_on_workspace_switch"),
         enumField(&BarConfig::revealOnSuper, "reveal_on_super", kBarSuperReveals),
         field(&BarConfig::revealOnSuperDelayMs, "reveal_on_super_delay_ms", kBarRevealOnSuperDelayMsRange),
-        field(&BarConfig::resetSuperRevealOnWorkspaceChange, "reveal_on_super_reset_on_workspace_change"),
         field(&BarConfig::edgeReveal, "edge_reveal"),
         field(&BarConfig::reserveSpace, "reserve_space"),
         field(&BarConfig::autoHideReserveSpace, "auto_hide_reserve_space"),
@@ -241,9 +240,6 @@ namespace noctalia::config::schema {
         optionalBoolField(&BarMonitorOverride::hideOnWorkspaceSwitch, "hide_on_workspace_switch"),
         optionalEnumField(&BarMonitorOverride::revealOnSuper, "reveal_on_super", kBarSuperReveals),
         optionalIntField(&BarMonitorOverride::revealOnSuperDelayMs, "reveal_on_super_delay_ms", kBarRevealOnSuperDelayMsRange),
-        optionalBoolField(
-            &BarMonitorOverride::resetSuperRevealOnWorkspaceChange, "reveal_on_super_reset_on_workspace_change"
-        ),
         optionalBoolField(&BarMonitorOverride::edgeReveal, "edge_reveal"),
         optionalBoolField(&BarMonitorOverride::reserveSpace, "reserve_space"),
         optionalBoolField(&BarMonitorOverride::autoHideReserveSpace, "auto_hide_reserve_space"),

@@ -129,20 +129,6 @@ namespace settings::registry {
       }
       {
         auto e = makeEntry(
-            section, "general", tr("settings.schema.bar.reveal-on-super-reset.label"),
-            tr("settings.schema.bar.reveal-on-super-reset.description"),
-            path("reveal_on_super_reset_on_workspace_change"), ToggleSetting{bar.resetSuperRevealOnWorkspaceChange},
-            "super hold delay workspace scroll reset"
-        );
-        e.visibleWhen = [barName = bar.name](const Config& c) {
-          const BarConfig* b = findBar(c, barName);
-          return b != nullptr && b->isAutoHideEnabled() && b->revealOnSuper != BarSuperReveal::Off
-              && b->revealOnSuperDelayMs > 0;
-        };
-        entries.push_back(std::move(e));
-      }
-      {
-        auto e = makeEntry(
             section, "general", tr("settings.schema.bar.edge-reveal.label"),
             tr("settings.schema.bar.edge-reveal.description"), path("edge_reveal"),
             ToggleSetting{bar.edgeReveal}, "edge pointer reveal"

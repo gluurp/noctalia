@@ -161,30 +161,6 @@ namespace settings::registry {
         }
         {
           auto e = makeEntry(
-              section, "general", tr("settings.schema.bar.reveal-on-super-reset.label"),
-              tr("settings.schema.bar.reveal-on-super-reset.description"),
-              monitorPath("reveal_on_super_reset_on_workspace_change"),
-              ToggleSetting{
-                  ovr.resetSuperRevealOnWorkspaceChange.value_or(bar.resetSuperRevealOnWorkspaceChange)
-              },
-              "super hold delay workspace scroll reset"
-          );
-          e.visibleWhen = [barName = bar.name, match = ovr.match](const Config& c) {
-            const BarConfig* b = findBar(c, barName);
-            if (b == nullptr) {
-              return false;
-            }
-            const BarMonitorOverride* o = findMonitorOverride(*b, match);
-            const BarSuperReveal reveal = o != nullptr ? o->revealOnSuper.value_or(b->revealOnSuper) : b->revealOnSuper;
-            const bool autoHide = o != nullptr ? o->isAutoHideEnabled(b->autoHide, b->smartAutoHide) : b->isAutoHideEnabled();
-            const std::int32_t delay = o != nullptr ? o->revealOnSuperDelayMs.value_or(b->revealOnSuperDelayMs)
-                                                    : b->revealOnSuperDelayMs;
-            return autoHide && reveal != BarSuperReveal::Off && delay > 0;
-          };
-          entries.push_back(std::move(e));
-        }
-        {
-          auto e = makeEntry(
               section, "general", tr("settings.schema.bar.edge-reveal.label"),
               tr("settings.schema.bar.edge-reveal.description"), monitorPath("edge_reveal"),
               ToggleSetting{ovr.edgeReveal.value_or(bar.edgeReveal)}, "edge pointer reveal"
