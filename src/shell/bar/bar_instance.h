@@ -85,6 +85,9 @@ struct BarInstance {
   bool superHeld = false;
   bool superPending = false;
   Timer superRevealTimer;
+  // One-shot re-check after a Super release: a layer surface that just
+  // appeared under a stationary pointer may not have received Enter yet.
+  Timer superReleaseTimer;
   // After a Super release the bar stays hidden until the next Super press, edge
   // reveal, explicit show, or a later workspace change (not the one that
   // happened during the hold).

@@ -2109,6 +2109,7 @@ void Bar::applyIpcVisibility(bool visible) {
     if (instance == nullptr) {
       continue;
     }
+    instance->superReleaseTimer.stop();
     setInstanceIpcVisible(*instance, visible);
     syncBarSurfaceChrome(*instance);
   }
@@ -4364,6 +4365,7 @@ void Bar::setSuperHold(bool held) {
       }
 
       instance->superDismissed = false;
+      instance->superReleaseTimer.stop();
       const std::int32_t delayMs = std::max<std::int32_t>(0, instance->barConfig.revealOnSuperDelayMs);
       if (delayMs > 0) {
         instance->superPending = true;
@@ -4389,29 +4391,89 @@ void Bar::setSuperHold(bool held) {
       // An open attached panel (or the tray menu) pins the bar, exactly like the
       // auto-hide timer paths: the Super watcher must not hide the bar out from
       // under a panel that is anchored to it.
+      auto syncPointerState = [this](BarInstance& inst) {
+        const wl_surface* surface = inst.surface != nullptr ? inst.surface->wlSurface() : nullptr;
+        const bool pointerOnBar = m_platform != nullptr && surface != nullptr
+            && m_platform->hasPointerPosition() && m_platform->lastPointerSurface() == surface;
+        if (inst.pointerInside && !pointerOnBar) {
+          // A Leave can be missed while the bar moves or a popup is open.
+          inst.pointerInside = false;
+          inst.inputDispatcher.pointerLeave();
+          if (m_hoveredInstance == &inst) {
+            m_hoveredInstance = nullptr;
+          }
+        } else if (!inst.pointerInside && pointerOnBar) {
+          inst.pointerInside = true;
+          inst.lastPointerSx = static_cast<float>(m_platform->lastPointerX());
+          inst.lastPointerSy = static_cast<float>(m_platform->lastPointerY());
+          inst.inputDispatcher.pointerEnter(
+              inst.lastPointerSx, inst.lastPointerSy, m_platform->lastInputSerial()
+          );
+          m_hoveredInstance = &inst;
+        }
+      };
+      auto finishSuperRelease = [this, syncPointerState](BarInstance& inst) {
+        syncPointerState(inst);
+        const bool suppressHide =
+            (m_autoHideSuppressionCallback != nullptr) ? m_autoHideSuppressionCallback(inst) : false;
+        const bool smartPinned = inst.barConfig.smartAutoHide && m_platform != nullptr
+            && shell::smart_auto_hide::smartWantsPinnedVisible(
+                *m_platform, inst.output, inst.barConfig.smartAutoHideWorkspaces
+            );
+        // Keep the bar up while the pointer is actually over it. Normal pointer
+        // leave handling then owns the hide, instead of the release snapping it
+        // away before the user can click a widget.
+        const bool keepVisible = suppressHide || inst.pointerInside || smartPinned;
+        inst.smartAutoHidePinnedVisible = smartPinned;
+        inst.superDismissed = !keepVisible;
+        inst.superDismissedAt = std::chrono::steady_clock::now();
+        inst.ipcLayoutReleased = false;
+        inst.autoHideDelayTimer.stop();
+        m_pendingWorkspaceRevealOutputs.erase(inst.outputName);
+        if (keepVisible) {
+          setInstanceIpcVisible(inst, true);
+        } else if (barSupportsSlideBehavior(inst.barConfig)) {
+          startHideFadeOut(inst, true);
+        } else {
+          inst.ipcLayoutReleased = true;
+          setInstanceIpcVisible(inst, false);
+        }
+        syncBarAutoHideInputRegion(inst);
+        syncBarSurfaceChrome(inst);
+        if (inst.surface != nullptr) {
+          inst.surface->requestRedraw();
+        }
+      };
+
+      syncPointerState(*instance);
       const bool suppressHide =
           (m_autoHideSuppressionCallback != nullptr) ? m_autoHideSuppressionCallback(*instance) : false;
       const bool smartPinned = instance->barConfig.smartAutoHide && m_platform != nullptr
           && shell::smart_auto_hide::smartWantsPinnedVisible(
               *m_platform, instance->output, instance->barConfig.smartAutoHideWorkspaces
           );
-      // Keep the bar up while the pointer is actually over it. Normal pointer
-      // leave handling then owns the hide, instead of the release snapping it
-      // away before the user can click a widget.
-      const bool keepVisible = suppressHide || instance->pointerInside || smartPinned;
-      instance->smartAutoHidePinnedVisible = smartPinned;
-      instance->superDismissed = !keepVisible;
-      instance->superDismissedAt = std::chrono::steady_clock::now();
-      instance->ipcLayoutReleased = false;
-      instance->autoHideDelayTimer.stop();
-      m_pendingWorkspaceRevealOutputs.erase(instance->outputName);
-      if (keepVisible) {
-        setInstanceIpcVisible(*instance, true);
-      } else if (barSupportsSlideBehavior(instance->barConfig)) {
-        startHideFadeOut(*instance, true);
+      if (suppressHide || instance->pointerInside || smartPinned) {
+        instance->superReleaseTimer.stop();
+        finishSuperRelease(*instance);
       } else {
-        instance->ipcLayoutReleased = true;
-        setInstanceIpcVisible(*instance, false);
+        // The bar just appeared under a stationary pointer. Compositors may
+        // deliver the pointer Enter only on the next commit or frame, so the
+        // release can see pointerInside == false even though the cursor is on
+        // the bar. Give it a frame, then decide again.
+        instance->superDismissed = false;
+        instance->superDismissedAt = std::chrono::steady_clock::now();
+        instance->ipcLayoutReleased = false;
+        instance->autoHideDelayTimer.stop();
+        m_pendingWorkspaceRevealOutputs.erase(instance->outputName);
+        instance->superReleaseTimer.start(
+            std::chrono::milliseconds(50),
+            [this, finishSuperRelease, inst = instance] {
+              if (inst->superHeld || inst->superPending || !inst->barConfig.isAutoHideEnabled()) {
+                return;
+              }
+              finishSuperRelease(*inst);
+            }
+        );
       }
     }
 
