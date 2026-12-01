@@ -123,7 +123,8 @@ namespace settings::registry {
         );
         e.visibleWhen = [barName = bar.name](const Config& c) {
           const BarConfig* b = findBar(c, barName);
-          return b != nullptr && b->isAutoHideEnabled() && b->revealOnSuper != BarSuperReveal::Off;
+          return b != nullptr && b->isAutoHideEnabled() && b->revealOnSuper != BarSuperReveal::Off
+              && b->revealOnSuper != BarSuperReveal::Hover;
         };
         entries.push_back(std::move(e));
       }

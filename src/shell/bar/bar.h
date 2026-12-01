@@ -239,6 +239,9 @@ private:
   // Surface → BarInstance mapping for pointer event routing
   std::unordered_map<wl_surface*, BarInstance*> m_surfaceMap;
   BarInstance* m_hoveredInstance = nullptr;
+  // Global Super state for reveal_on_super = "hover": an enter can arrive
+  // after the press, so the per-instance superHeld is not enough.
+  bool m_superHeld = false;
   std::function<bool(const BarInstance&)> m_autoHideSuppressionCallback;
   noctalia::bar::WidgetActionDispatcher m_actionDispatcher;
   Timer m_workspaceRevealDebounce;

@@ -3464,10 +3464,15 @@ void Bar::syncBarAutoHideInputRegion(BarInstance& instance) const {
     return;
   }
   if (barConfigUsesSlideSurface(instance.barConfig)) {
+    // "hover" keeps the full bar area as an input sensor while hidden, so a
+    // stationary pointer can be seen before Super is pressed. It deliberately
+    // captures clicks in the bar rectangle when hidden.
+    const bool hoverSensor = instance.barConfig.revealOnSuper == BarSuperReveal::Hover;
     const bool fullSurface = instance.pointerInside
         || instance.attachedPopupCount > 0
         || instance.hideOpacity > 0.5F
-        || (instance.barConfig.smartAutoHide && instance.smartAutoHidePinnedVisible);
+        || (instance.barConfig.smartAutoHide && instance.smartAutoHidePinnedVisible)
+        || hoverSensor;
     instance.clickThroughInputRegion.reset();
     instance.surface->setInputRegion(barAutoHideSurfaceInputRegion(instance.barConfig, surfW, surfH, fullSurface));
     return;
@@ -3584,7 +3589,12 @@ void Bar::applyBarCompositorBlur(BarInstance& instance) const {
 }
 
 void Bar::startHideFadeOut(BarInstance& instance, bool immediate) {
-  if (instance.superHeld || instance.autoHideDisablePending || instance.smartAutoHidePinnedVisible) {
+  // "hover" hides as soon as the pointer leaves, even while Super is still
+  // held. The other Super modes keep the bar pinned until the release.
+  if (instance.superHeld && instance.barConfig.revealOnSuper != BarSuperReveal::Hover) {
+    return;
+  }
+  if (instance.autoHideDisablePending || instance.smartAutoHidePinnedVisible) {
     return;
   }
   if (!immediate
@@ -4016,36 +4026,54 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
     BarInstance* const entered = m_hoveredInstance;
     entered->lastPointerSx = static_cast<float>(event.sx);
     entered->lastPointerSy = static_cast<float>(event.sy);
-    entered->pointerInside = true;
-    entered->inputDispatcher.pointerEnter(static_cast<float>(event.sx), static_cast<float>(event.sy), event.serial);
-    // pointerEnter can re-enter the Wayland event loop (tooltip popup work),
-    // which may clear or change m_hoveredInstance before we dereference it.
-    if (m_hoveredInstance != entered) {
-      break;
+    entered->sensorHovered = true;
+    const bool hoverReveal = entered->barConfig.revealOnSuper == BarSuperReveal::Hover && m_superHeld;
+    // The "hover" sensor is mapped over the whole bar even while hidden. Only
+    // treat the enter as a real bar hover when the bar is visible or Super is
+    // turning that hover into a reveal.
+    if (instanceEffectivelyVisible(*entered) || hoverReveal) {
+      entered->pointerInside = true;
+      entered->inputDispatcher.pointerEnter(static_cast<float>(event.sx), static_cast<float>(event.sy), event.serial);
+      // pointerEnter can re-enter the Wayland event loop (tooltip popup work),
+      // which may clear or change m_hoveredInstance before we dereference it.
+      if (m_hoveredInstance != entered) {
+        break;
+      }
     }
-    if (barSupportsSlideBehavior(m_hoveredInstance->barConfig) && m_hoveredInstance->sceneRoot != nullptr) {
-      m_hoveredInstance->superDismissed = false;
-      revealAutoHideBar(*m_hoveredInstance);
+    if (barSupportsSlideBehavior(entered->barConfig) && entered->sceneRoot != nullptr
+        && (instanceEffectivelyVisible(*entered) || entered->barConfig.edgeReveal || hoverReveal)) {
+      entered->superDismissed = false;
+      if (hoverReveal) {
+        entered->superHeld = true;
+        entered->autoHideDelayTimer.stop();
+      }
+      revealAutoHideBar(*entered);
     }
     break;
   }
   case PointerEvent::Type::Leave: {
     if (m_hoveredInstance != nullptr) {
-      m_hoveredInstance->pointerInside = false;
-      m_hoveredInstance->inputDispatcher.pointerLeave();
-      updateAccordionExpansion(*m_hoveredInstance, nullptr);
-      updateWidgetPeek(*m_hoveredInstance, nullptr);
+      BarInstance* const left = m_hoveredInstance;
+      left->sensorHovered = false;
+      const bool wasPointerInside = left->pointerInside;
+      left->pointerInside = false;
+      if (wasPointerInside) {
+        left->inputDispatcher.pointerLeave();
+        updateAccordionExpansion(*left, nullptr);
+        updateWidgetPeek(*left, nullptr);
+      }
       const bool suppressAutoHide =
-          (m_autoHideSuppressionCallback != nullptr) ? m_autoHideSuppressionCallback(*m_hoveredInstance) : false;
-      if (barPointerHideAllowed(*m_hoveredInstance) && !suppressAutoHide) {
-        startHideFadeOut(*m_hoveredInstance);
+          (m_autoHideSuppressionCallback != nullptr) ? m_autoHideSuppressionCallback(*left) : false;
+      if (barPointerHideAllowed(*left) && !suppressAutoHide
+          && (wasPointerInside || instanceEffectivelyVisible(*left))) {
+        startHideFadeOut(*left);
       }
       m_hoveredInstance = nullptr;
     }
     break;
   }
   case PointerEvent::Type::Motion: {
-    if (m_hoveredInstance == nullptr) {
+    if (m_hoveredInstance == nullptr || !m_hoveredInstance->pointerInside) {
       break;
     }
     BarInstance* const hovered = m_hoveredInstance;
@@ -4061,7 +4089,7 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
     break;
   }
   case PointerEvent::Type::Button: {
-    if (m_hoveredInstance == nullptr) {
+    if (m_hoveredInstance == nullptr || !m_hoveredInstance->pointerInside) {
       break;
     }
     m_hoveredInstance->lastPointerSx = static_cast<float>(event.sx);
@@ -4081,7 +4109,7 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
     break;
   }
   case PointerEvent::Type::Axis: {
-    if (m_hoveredInstance == nullptr) {
+    if (m_hoveredInstance == nullptr || !m_hoveredInstance->pointerInside) {
       break;
     }
     m_hoveredInstance->lastPointerSx = static_cast<float>(event.sx);
@@ -4359,6 +4387,7 @@ void Bar::startSuperRevealTimer(BarInstance& instance) {
 }
 
 void Bar::setSuperHold(bool held) {
+  m_superHeld = held;
   wl_output* focused = (m_platform != nullptr) ? m_platform->preferredInteractiveOutput() : nullptr;
 
   for (const auto& instanceUp : m_instances) {
@@ -4377,6 +4406,7 @@ void Bar::setSuperHold(bool held) {
 
     if (held) {
       bool applies = false;
+      const bool hoverMode = instance->barConfig.revealOnSuper == BarSuperReveal::Hover;
       switch (instance->barConfig.revealOnSuper) {
         case BarSuperReveal::Off:
           break;
@@ -4385,6 +4415,9 @@ void Bar::setSuperHold(bool held) {
           break;
         case BarSuperReveal::All:
           applies = true;
+          break;
+        case BarSuperReveal::Hover:
+          applies = pointerOnBarByGlobalPosition(*instance) || instance->sensorHovered;
           break;
       }
       if (!applies) {
@@ -4396,7 +4429,10 @@ void Bar::setSuperHold(bool held) {
 
       instance->superDismissed = false;
       instance->superReleaseTimer.stop();
-      const std::int32_t delayMs = std::max<std::int32_t>(0, instance->barConfig.revealOnSuperDelayMs);
+      // "hover" is driven by the pointer, not by a timer: the bar should
+      // appear the moment Super is pressed over it.
+      const std::int32_t delayMs =
+          hoverMode ? 0 : std::max<std::int32_t>(0, instance->barConfig.revealOnSuperDelayMs);
       if (delayMs > 0) {
         instance->superPending = true;
         startSuperRevealTimer(*instance);
@@ -4407,6 +4443,15 @@ void Bar::setSuperHold(bool held) {
       instance->ipcLayoutReleased = false;
       instance->autoHideDelayTimer.stop();
       m_pendingWorkspaceRevealOutputs.erase(instance->outputName);
+      if (hoverMode && !instance->pointerInside) {
+        instance->pointerInside = true;
+        instance->sensorHovered = true;
+        instance->inputDispatcher.pointerEnter(
+            instance->lastPointerSx, instance->lastPointerSy,
+            m_platform != nullptr ? m_platform->lastInputSerial() : 0
+        );
+        m_hoveredInstance = instance;
+      }
       setInstanceIpcVisible(*instance, true);
     } else {
       if (instance->superPending) {

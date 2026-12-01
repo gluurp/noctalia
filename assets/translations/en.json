@@ -2246,10 +2246,11 @@
           "label": "On Workspace Switch"
         },
         "reveal-on-super": {
-          "description": "Show this auto-hidden bar while Super is held: focused reveals only the keyboard-focused monitor, all reveals every enabled bar. Has no effect when auto-hide is off.",
+          "description": "Show this auto-hidden bar while Super is held: focused reveals only the keyboard-focused monitor, all reveals every enabled bar, hover reveals it only when the pointer is over the bar. Hover keeps the hidden bar area as a click sensor, so clicks there hit the bar instead of the window below. Has no effect when auto-hide is off.",
           "label": "Reveal on Super",
           "option-all": "All monitors",
           "option-focused": "Focused monitor",
+          "option-hover": "Pointer + Super",
           "option-off": "Off"
         },
         "reveal-on-super-delay": {

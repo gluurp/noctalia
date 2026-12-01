@@ -14,17 +14,21 @@ licensed. The `local` branch is based on v5.6.0 and adds five changes:
    binds), and `reveal_on_super_delay_ms` prevents quick shortcuts from
    flashing the bar. A workspace switch restarts that delay while Super is
    held, so Super+scroll reveals only once scrolling stops. The
-   feature has no effect when auto-hide is off. Smart
-   auto-hide treats an open scratchpad/special workspace as visible content,
+   feature has no effect when auto-hide is off. `reveal_on_super` accepts
+   `focused`, `all`, or `hover`; `hover` reveals only when the pointer is over
+   the bar and Super is held. Hover keeps the hidden bar rectangle mapped as
+   an input sensor, so clicks there hit the bar instead of the window below.
+   Smart auto-hide treats an open scratchpad/special workspace as visible content,
    per output; `smart_auto_hide_workspaces` can restrict this to named special
    workspaces such as `special:special` or `special:scratchpad`.
    Settings presents workspace switching as one Peek/Hide/Ignore control:
    Peek reveals the bar briefly once switching settles and defers to a pending
    Super reveal; Hide hides it immediately and also while Super is held;
    Ignore leaves the bar alone, so only the Super reveal acts during a scroll.
-   Releasing Super while the
-   pointer is over the bar
-   leaves it open for clicks, and the normal pointer-leave path hides it.
+   Releasing Super while the pointer is over the bar leaves it open for clicks;
+   the release also checks the compositor's cursor position, because a layer
+   surface that appears under a stationary pointer may not receive
+   `wl_pointer.enter`. The normal pointer-leave path hides it.
    Animation duration moved to Effects, Reserve Space and Wayland Layer moved
    to Layout, and dependent rows hide when auto-hide is off.
 5. **Linked wallpapers and per-wallpaper colors**: link monitor folders whose

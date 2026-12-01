@@ -155,7 +155,7 @@ namespace settings::registry {
             const BarMonitorOverride* o = findMonitorOverride(*b, match);
             const BarSuperReveal reveal = o != nullptr ? o->revealOnSuper.value_or(b->revealOnSuper) : b->revealOnSuper;
             const bool autoHide = o != nullptr ? o->isAutoHideEnabled(b->autoHide, b->smartAutoHide) : b->isAutoHideEnabled();
-            return autoHide && reveal != BarSuperReveal::Off;
+            return autoHide && reveal != BarSuperReveal::Off && reveal != BarSuperReveal::Hover;
           };
           entries.push_back(std::move(e));
         }

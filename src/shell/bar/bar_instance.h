@@ -93,6 +93,10 @@ struct BarInstance {
   // happened during the hold).
   bool superDismissed = false;
   std::chrono::steady_clock::time_point superDismissedAt{};
+  // reveal_on_super = "hover": the hidden bar keeps a full-area input region
+  // so it can see the pointer, without treating that as a real hover until
+  // the bar is visible or Super reveals it.
+  bool sensorHovered = false;
   bool pointerInside = false;
   float lastPointerSx = 0.0F;
   float lastPointerSy = 0.0F;
