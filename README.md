@@ -18,9 +18,12 @@ licensed. The `local` branch is based on v5.6.0 and adds five changes:
    auto-hide treats an open scratchpad/special workspace as visible content,
    per output; `smart_auto_hide_workspaces` can restrict this to named special
    workspaces such as `special:special` or `special:scratchpad`.
-   `hide_on_workspace_switch` is the opposite of Show on Workspace Switch for
-   plain auto-hide: every workspace change hides a visible bar, and it wins if
-   both are enabled. It is hidden for smart auto-hide.
+   Settings presents workspace switching as one Peek/Hide/Ignore control;
+   Hide also applies while Super is held, so Super+scroll hides the bar and
+   restarts the reveal delay. Releasing Super while the pointer is over the bar
+   leaves it open for clicks, and the normal pointer-leave path hides it.
+   Animation duration moved to Effects, Reserve Space and Wayland Layer moved
+   to Layout, and dependent rows hide when auto-hide is off.
 5. **Linked wallpapers and per-wallpaper colors**: link monitor folders whose
    files share exact relative paths, browse each set as one synthetic folder,
    apply all matching monitor files in one write, optionally hide the original
