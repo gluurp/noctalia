@@ -3472,8 +3472,10 @@ void Bar::syncBarAutoHideInputRegion(BarInstance& instance) const {
     // held. The release path already knows the global pointer position, so the
     // sensor does not need to sit under the pointer before the press and does
     // not create a click dead zone while Super is up.
-    const bool hoverSensor =
-        isSuperHoverReveal(instance.barConfig.revealOnSuper) && m_superHeld;
+    const BarSuperReveal reveal = instance.barConfig.revealOnSuper;
+    const bool hoverSensor = isSuperHoverReveal(reveal) && m_superHeld
+        && (reveal != BarSuperReveal::HoverFocused
+            || (m_platform != nullptr && instance.output == m_platform->preferredInteractiveOutput()));
     const bool fullSurface = instance.pointerInside
         || instance.attachedPopupCount > 0
         || instance.hideOpacity > 0.5F
@@ -4583,6 +4585,20 @@ void Bar::setSuperHold(bool held) {
     if (instance->surface != nullptr) {
       instance->surface->requestRedraw();
     }
+  }
+
+  // A hover-mode bar that did not reveal on this press still needs its sensor
+  // mapped, or a pointer that arrives after Super is already down cannot be
+  // seen. On release the same pass removes the sensor from bars that never
+  // held, so no dead zone survives the key.
+  for (const auto& instanceUp : m_instances) {
+    BarInstance* instance = instanceUp.get();
+    if (instance == nullptr || !instance->barConfig.enabled || instance->surface == nullptr
+        || !barConfigUsesSlideSurface(instance->barConfig)
+        || !isSuperHoverReveal(instance->barConfig.revealOnSuper)) {
+      continue;
+    }
+    syncBarAutoHideInputRegion(*instance);
   }
 }
 
