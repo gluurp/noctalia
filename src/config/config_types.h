@@ -100,9 +100,10 @@ std::string formatLength(const LengthSpec& length);
 // When a bar is revealed by holding Super.
 enum class BarSuperReveal : std::uint8_t {
   Off = 0,
-  Focused = 1, // only the keyboard-focused output
-  All = 2,     // every enabled output
-  Hover = 3,   // reveal only while the pointer is over the bar (pointer + Super)
+  Focused = 1,      // only the keyboard-focused output
+  All = 2,          // every enabled output
+  Hover = 3,        // reveal only while the pointer is over the bar (pointer + Super)
+  HoverFocused = 4, // pointer + Super, but only on the keyboard-focused output
 };
 
 struct BarDeadZoneOverride {
@@ -741,6 +742,7 @@ constexpr EnumOption<BarSuperReveal> kBarSuperReveals[] = {
     {BarSuperReveal::Focused, "focused", "settings.schema.bar.reveal-on-super.option-focused"},
     {BarSuperReveal::All, "all", "settings.schema.bar.reveal-on-super.option-all"},
     {BarSuperReveal::Hover, "hover", "settings.schema.bar.reveal-on-super.option-hover"},
+    {BarSuperReveal::HoverFocused, "hover-focused", "settings.schema.bar.reveal-on-super.option-hover"},
 };
 
 enum class DockEdge : std::uint8_t {

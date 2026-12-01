@@ -59,6 +59,36 @@ namespace settings::registry {
     return setting;
   }
 
+  SelectSetting barSuperRevealModeSelect(BarSuperReveal reveal) {
+    SelectSetting setting;
+    setting.options = {
+        SelectOption{"off", i18n::tr("settings.schema.bar.reveal-on-super.option-off")},
+        SelectOption{barSuperRevealOnValue(reveal), i18n::tr("settings.schema.bar.reveal-on-super.option-on")},
+        SelectOption{barSuperRevealHoverValue(reveal), i18n::tr("settings.schema.bar.reveal-on-super.option-hover")},
+    };
+    if (reveal == BarSuperReveal::Off) {
+      setting.selectedValue = "off";
+    } else if (barSuperRevealHover(reveal)) {
+      setting.selectedValue = barSuperRevealHoverValue(reveal);
+    } else {
+      setting.selectedValue = barSuperRevealOnValue(reveal);
+    }
+    return setting;
+  }
+
+  SelectSetting barSuperRevealMonitorSelect(BarSuperReveal reveal) {
+    const bool hover = barSuperRevealHover(reveal);
+    const std::string allValue = hover ? "hover" : "all";
+    const std::string focusedValue = hover ? "hover-focused" : "focused";
+    SelectSetting setting;
+    setting.options = {
+        SelectOption{allValue, i18n::tr("settings.schema.bar.reveal-on-super-monitor.option-all")},
+        SelectOption{focusedValue, i18n::tr("settings.schema.bar.reveal-on-super-monitor.option-focused")},
+    };
+    setting.selectedValue = barSuperRevealFocused(reveal) ? focusedValue : allValue;
+    return setting;
+  }
+
   StepperSetting barMarginStepper(std::int32_t value) {
     return StepperSetting{
         .value = static_cast<int>(value),

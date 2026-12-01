@@ -126,12 +126,34 @@ namespace settings::registry {
           entries.push_back(std::move(e));
         }
         {
+          const BarSuperReveal reveal = ovr.revealOnSuper.value_or(bar.revealOnSuper);
           auto e = makeEntry(
               section, "general", tr("settings.schema.bar.reveal-on-super.label"),
               tr("settings.schema.bar.reveal-on-super.description"), monitorPath("reveal_on_super"),
-              enumSelect(kBarSuperReveals, ovr.revealOnSuper.value_or(bar.revealOnSuper)), "super key hold reveal"
+              barSuperRevealModeSelect(reveal), "super key hold reveal"
           );
           e.visibleWhen = monitorAutoHideOn;
+          entries.push_back(std::move(e));
+        }
+        {
+          const BarSuperReveal reveal = ovr.revealOnSuper.value_or(bar.revealOnSuper);
+          auto e = makeEntry(
+              section, "general", tr("settings.schema.bar.reveal-on-super-monitor.label"),
+              tr("settings.schema.bar.reveal-on-super-monitor.description"), monitorPath("reveal_on_super"),
+              barSuperRevealMonitorSelect(reveal), "super key hold monitor"
+          );
+          e.visibleWhen = [barName = bar.name, match = ovr.match](const Config& c) {
+            const BarConfig* b = findBar(c, barName);
+            if (b == nullptr) {
+              return false;
+            }
+            const BarMonitorOverride* o = findMonitorOverride(*b, match);
+            const BarSuperReveal effective =
+                o != nullptr ? o->revealOnSuper.value_or(b->revealOnSuper) : b->revealOnSuper;
+            const bool autoHide =
+                o != nullptr ? o->isAutoHideEnabled(b->autoHide, b->smartAutoHide) : b->isAutoHideEnabled();
+            return autoHide && effective != BarSuperReveal::Off;
+          };
           entries.push_back(std::move(e));
         }
         {
@@ -155,7 +177,7 @@ namespace settings::registry {
             const BarMonitorOverride* o = findMonitorOverride(*b, match);
             const BarSuperReveal reveal = o != nullptr ? o->revealOnSuper.value_or(b->revealOnSuper) : b->revealOnSuper;
             const bool autoHide = o != nullptr ? o->isAutoHideEnabled(b->autoHide, b->smartAutoHide) : b->isAutoHideEnabled();
-            return autoHide && reveal != BarSuperReveal::Off && reveal != BarSuperReveal::Hover;
+            return autoHide && reveal != BarSuperReveal::Off && !barSuperRevealHover(reveal);
           };
           entries.push_back(std::move(e));
         }

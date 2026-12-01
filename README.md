@@ -14,12 +14,15 @@ licensed. The `local` branch is based on v5.6.0 and adds five changes:
    binds), and `reveal_on_super_delay_ms` prevents quick shortcuts from
    flashing the bar. A workspace switch restarts that delay while Super is
    held, so Super+scroll reveals only once scrolling stops. The
-   feature has no effect when auto-hide is off. `reveal_on_super` accepts
-   `focused`, `all`, or `hover`; `hover` reveals only when the pointer is over
-   the bar and Super is held. Its bar-area pointer sensor exists only while
-   Super is held, so the hidden bar is not a click dead zone when Super is up.
-   Without a global cursor query, the pointer has to move onto the bar after
-   Super is pressed.
+   feature has no effect when auto-hide is off. Settings presents
+   `reveal_on_super` as Off / On / Hover + Super plus a Monitor selector:
+   `off`, `focused`, `all`, `hover`, and `hover-focused` store the combination,
+   where `focused`/`all` mean On with that scope and `hover`/`hover-focused`
+   mean Hover + Super with that scope. Hover reveals only when the pointer is
+   over the bar and Super is held. Its bar-area pointer sensor exists only
+   while Super is held, so the hidden bar is not a click dead zone when Super
+   is up. Without a global cursor query, the pointer has to move onto the bar
+   after Super is pressed.
    Smart auto-hide treats an open scratchpad/special workspace as visible content,
    per output; `smart_auto_hide_workspaces` can restrict this to named special
    workspaces such as `special:special` or `special:scratchpad`.

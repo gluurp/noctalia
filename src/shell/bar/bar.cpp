@@ -69,6 +69,10 @@ namespace {
 
   bool barSupportsSlideBehavior(const BarConfig& cfg) noexcept { return cfg.isAutoHideEnabled(); }
 
+  constexpr bool isSuperHoverReveal(BarSuperReveal reveal) noexcept {
+    return reveal == BarSuperReveal::Hover || reveal == BarSuperReveal::HoverFocused;
+  }
+
   bool barPointerHideAllowed(const BarInstance& instance) noexcept {
     if (instance.barConfig.smartAutoHide) {
       return !instance.smartAutoHidePinnedVisible;
@@ -3469,7 +3473,7 @@ void Bar::syncBarAutoHideInputRegion(BarInstance& instance) const {
     // sensor does not need to sit under the pointer before the press and does
     // not create a click dead zone while Super is up.
     const bool hoverSensor =
-        instance.barConfig.revealOnSuper == BarSuperReveal::Hover && m_superHeld;
+        isSuperHoverReveal(instance.barConfig.revealOnSuper) && m_superHeld;
     const bool fullSurface = instance.pointerInside
         || instance.attachedPopupCount > 0
         || instance.hideOpacity > 0.5F
@@ -3593,7 +3597,7 @@ void Bar::applyBarCompositorBlur(BarInstance& instance) const {
 void Bar::startHideFadeOut(BarInstance& instance, bool immediate) {
   // "hover" hides as soon as the pointer leaves, even while Super is still
   // held. The other Super modes keep the bar pinned until the release.
-  if (instance.superHeld && instance.barConfig.revealOnSuper != BarSuperReveal::Hover) {
+  if (instance.superHeld && !isSuperHoverReveal(instance.barConfig.revealOnSuper)) {
     return;
   }
   if (instance.autoHideDisablePending || instance.smartAutoHidePinnedVisible) {
@@ -4029,10 +4033,13 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
     entered->lastPointerSx = static_cast<float>(event.sx);
     entered->lastPointerSy = static_cast<float>(event.sy);
     entered->sensorHovered = true;
-    const bool hoverReveal = entered->barConfig.revealOnSuper == BarSuperReveal::Hover && m_superHeld;
-    // The "hover" sensor is mapped over the whole bar even while hidden. Only
-    // treat the enter as a real bar hover when the bar is visible or Super is
-    // turning that hover into a reveal.
+    const BarSuperReveal reveal = entered->barConfig.revealOnSuper;
+    const bool hoverReveal = isSuperHoverReveal(reveal) && m_superHeld
+        && (reveal != BarSuperReveal::HoverFocused
+            || (m_platform != nullptr && entered->output == m_platform->preferredInteractiveOutput()));
+    // The hover sensor is mapped over the whole bar only while Super is held.
+    // Only treat the enter as a real bar hover when the bar is visible or Super
+    // is turning that hover into a reveal.
     if (instanceEffectivelyVisible(*entered) || hoverReveal) {
       entered->pointerInside = true;
       entered->inputDispatcher.pointerEnter(static_cast<float>(event.sx), static_cast<float>(event.sy), event.serial);
@@ -4408,8 +4415,9 @@ void Bar::setSuperHold(bool held) {
 
     if (held) {
       bool applies = false;
-      const bool hoverMode = instance->barConfig.revealOnSuper == BarSuperReveal::Hover;
-      switch (instance->barConfig.revealOnSuper) {
+      const BarSuperReveal reveal = instance->barConfig.revealOnSuper;
+      const bool hoverMode = isSuperHoverReveal(reveal);
+      switch (reveal) {
         case BarSuperReveal::Off:
           break;
         case BarSuperReveal::Focused:
@@ -4420,6 +4428,10 @@ void Bar::setSuperHold(bool held) {
           break;
         case BarSuperReveal::Hover:
           applies = pointerOnBarByGlobalPosition(*instance) || instance->sensorHovered;
+          break;
+        case BarSuperReveal::HoverFocused:
+          applies = (pointerOnBarByGlobalPosition(*instance) || instance->sensorHovered)
+              && focused != nullptr && instance->output == focused;
           break;
       }
       if (!applies) {

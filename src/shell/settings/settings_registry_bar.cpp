@@ -103,9 +103,21 @@ namespace settings::registry {
         auto e = makeEntry(
             section, "general", tr("settings.schema.bar.reveal-on-super.label"),
             tr("settings.schema.bar.reveal-on-super.description"), path("reveal_on_super"),
-            enumSelect(kBarSuperReveals, bar.revealOnSuper), "super key hold reveal"
+            barSuperRevealModeSelect(bar.revealOnSuper), "super key hold reveal"
         );
         e.visibleWhen = autoHideOn;
+        entries.push_back(std::move(e));
+      }
+      {
+        auto e = makeEntry(
+            section, "general", tr("settings.schema.bar.reveal-on-super-monitor.label"),
+            tr("settings.schema.bar.reveal-on-super-monitor.description"), path("reveal_on_super"),
+            barSuperRevealMonitorSelect(bar.revealOnSuper), "super key hold monitor"
+        );
+        e.visibleWhen = [barName = bar.name](const Config& c) {
+          const BarConfig* b = findBar(c, barName);
+          return b != nullptr && b->isAutoHideEnabled() && b->revealOnSuper != BarSuperReveal::Off;
+        };
         entries.push_back(std::move(e));
       }
       {
@@ -124,7 +136,7 @@ namespace settings::registry {
         e.visibleWhen = [barName = bar.name](const Config& c) {
           const BarConfig* b = findBar(c, barName);
           return b != nullptr && b->isAutoHideEnabled() && b->revealOnSuper != BarSuperReveal::Off
-              && b->revealOnSuper != BarSuperReveal::Hover;
+              && !barSuperRevealHover(b->revealOnSuper);
         };
         entries.push_back(std::move(e));
       }

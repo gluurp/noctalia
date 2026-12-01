@@ -36,6 +36,30 @@ namespace settings::registry {
     };
   }
 
+  inline bool barSuperRevealHover(BarSuperReveal reveal) {
+    return reveal == BarSuperReveal::Hover || reveal == BarSuperReveal::HoverFocused;
+  }
+
+  inline bool barSuperRevealFocused(BarSuperReveal reveal) {
+    return reveal == BarSuperReveal::Focused || reveal == BarSuperReveal::HoverFocused;
+  }
+
+  // "On" keeps the monitor scope of the current value, so switching between On
+  // and Hover + Super does not silently change which monitors react.
+  inline std::string barSuperRevealOnValue(BarSuperReveal reveal) {
+    return (reveal == BarSuperReveal::All || reveal == BarSuperReveal::Hover) ? "all" : "focused";
+  }
+
+  inline std::string barSuperRevealHoverValue(BarSuperReveal reveal) {
+    return (reveal == BarSuperReveal::Focused || reveal == BarSuperReveal::HoverFocused) ? "hover-focused" : "hover";
+  }
+
+  // The mode row (Off / On / Hover + Super) and the monitor row (All / Focused)
+  // share the reveal_on_super key. Their option values carry both dimensions, so
+  // no extra config field or migration is needed.
+  SelectSetting barSuperRevealModeSelect(BarSuperReveal reveal);
+  SelectSetting barSuperRevealMonitorSelect(BarSuperReveal reveal);
+
   template <typename T, std::size_t N> SelectSetting enumSelect(const EnumOption<T> (&options)[N], T selected) {
     std::vector<SelectOption> opts;
     opts.reserve(N);
