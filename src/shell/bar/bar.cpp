@@ -3464,10 +3464,12 @@ void Bar::syncBarAutoHideInputRegion(BarInstance& instance) const {
     return;
   }
   if (barConfigUsesSlideSurface(instance.barConfig)) {
-    // "hover" keeps the full bar area as an input sensor while hidden, so a
-    // stationary pointer can be seen before Super is pressed. It deliberately
-    // captures clicks in the bar rectangle when hidden.
-    const bool hoverSensor = instance.barConfig.revealOnSuper == BarSuperReveal::Hover;
+    // "hover" maps the full bar area as a pointer sensor only while Super is
+    // held. The release path already knows the global pointer position, so the
+    // sensor does not need to sit under the pointer before the press and does
+    // not create a click dead zone while Super is up.
+    const bool hoverSensor =
+        instance.barConfig.revealOnSuper == BarSuperReveal::Hover && m_superHeld;
     const bool fullSurface = instance.pointerInside
         || instance.attachedPopupCount > 0
         || instance.hideOpacity > 0.5F
