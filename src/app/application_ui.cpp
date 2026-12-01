@@ -776,7 +776,6 @@ void Application::initPanelManagerAndPanels() {
   auto wallpaperPanel = std::make_unique<WallpaperPanel>(
       &m_wayland, &m_configService, &m_thumbnailService, &m_wallpaperScanner, &m_themeService
   );
-  wallpaperPanel->setOpenWallpaperColors([this] { m_settingsWindow.openWallpaperColors(); });
   m_panelManager.registerPanel("wallpaper", std::move(wallpaperPanel));
   m_panelManager.registerPanel("tray-drawer", std::make_unique<TrayDrawerPanel>(m_trayService.get(), &m_configService));
   m_panelManager.registerPanel("polkit", std::make_unique<PolkitPanel>(&m_configService, [this] {

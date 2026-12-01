@@ -58,8 +58,6 @@ public:
   );
   ~WallpaperPanel() override;
 
-  void setOpenWallpaperColors(std::function<void()> callback) { m_openWallpaperColors = std::move(callback); }
-
   void create() override;
   void onOpen(std::string_view context) override;
   void onClose() override;
@@ -172,7 +170,6 @@ private:
   Select* m_monitorSelect = nullptr;
   Input* m_filterInput = nullptr;
   Button* m_favoriteCurrentButton = nullptr;
-  Button* m_colorsButton = nullptr;
   Select* m_fillModeSelect = nullptr;
   Toggle* m_flattenToggle = nullptr;
   Label* m_flattenLabel = nullptr;
@@ -230,5 +227,4 @@ private:
   bool m_dirty = false;
   bool m_thumbnailRefreshPending = false;
   ThumbnailService::Subscription m_thumbnailPendingSub;
-  std::function<void()> m_openWallpaperColors;
 };

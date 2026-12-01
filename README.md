@@ -42,8 +42,8 @@ licensed. The `local` branch is based on v5.6.0 and adds five changes:
    per-image override applies even inside a linked set. Settings > Wallpaper >
    Colors for each wallpaper edits the active wallpaper or a saved
    `[[wallpaper.entry]]`; entries are independent of favorites. The original
-   Super+Shift+W menu controls stay in place, with one added
-   **Colors for this wallpaper…** button. Saved palettes are Custom snapshots.
+   Super+Shift+W menu controls stay in place; the colors editor is only in
+   Settings, not the wallpaper panel. Saved palettes are Custom snapshots.
 
 Machine config and detailed notes live in
 [gluurp/software/noctalia](https://github.com/gluurp/software/tree/main/noctalia).

@@ -893,29 +893,6 @@ void WallpaperPanel::create() {
   themeRow->addChild(std::move(displayGroup));
   root->addChild(std::move(themeRow));
 
-  auto colorsRow = ui::row({.align = FlexAlign::Center, .justify = FlexJustify::End, .fillWidth = true});
-  colorsRow->addChild(ui::button({
-      .out = &m_colorsButton,
-      .text = i18n::tr("wallpaper.panel.colors-for-this"),
-      .glyph = "color-picker",
-      .fontSize = Style::fontSizeBody * scale,
-      .glyphSize = Style::fontSizeBody * scale,
-      .variant = ButtonVariant::Default,
-      .surfaceOpacity = panelCardOpacity(),
-      .minHeight = Style::controlHeightSm * scale,
-      .paddingV = Style::spaceXs * scale,
-      .paddingH = Style::spaceSm * scale,
-      .styleRadius = Style::radiusMd,
-      .styleRadiusScale = scale,
-      .visible = false,
-      .onClick = [this] {
-        if (m_openWallpaperColors) {
-          m_openWallpaperColors();
-        }
-      },
-  }));
-  root->addChild(std::move(colorsRow));
-
   // Inline clean confirmation, mirroring the clipboard panel's confirm style.
   auto cleanPanel = ui::column({
       .out = &m_cleanConfirmPanel,
@@ -1421,10 +1398,6 @@ std::string WallpaperPanel::displayNameForWallpaperPath(std::string_view path) {
 void WallpaperPanel::syncBrowseChrome() {
   if (m_backButton != nullptr) {
     m_backButton->setVisible(!m_navStack.empty());
-  }
-  if (m_colorsButton != nullptr && m_config != nullptr) {
-    const std::string active = m_config->getPaletteWallpaperPath();
-    m_colorsButton->setVisible(!active.empty() && !active.starts_with("color:"));
   }
   if (m_favoriteCurrentButton != nullptr && m_config != nullptr) {
     const std::string current = currentWallpaperPathForSelection();
