@@ -4,8 +4,10 @@
 #include "core/log.h"
 #include "util/string_utils.h"
 
+#include <exception>
 #include <format>
 #include <nlohmann/json.hpp>
+#include <string>
 #include <string_view>
 
 namespace {
@@ -63,6 +65,25 @@ std::optional<std::string> HyprlandOutputBackend::focusedOutputName() const {
   m_focusedOutput = parseFocusedOutputName(*response);
   m_focusedOutputKnown = true;
   return m_focusedOutput;
+}
+
+std::optional<PointerPosition> HyprlandOutputBackend::pointerPositionGlobal() const {
+  const auto response = m_runtime.request("cursorpos");
+  if (!response.has_value()) {
+    kLog.debug("failed to resolve the global pointer via hyprland IPC");
+    return std::nullopt;
+  }
+  const auto comma = response->find(',');
+  if (comma == std::string::npos) {
+    return std::nullopt;
+  }
+  try {
+    const double x = std::stod(response->substr(0, comma));
+    const double y = std::stod(response->substr(comma + 1));
+    return PointerPosition{x, y};
+  } catch (const std::exception&) {
+    return std::nullopt;
+  }
 }
 
 void HyprlandOutputBackend::handleEvent(std::string_view event, std::string_view data) {

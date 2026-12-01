@@ -674,6 +674,24 @@ namespace {
     return spec;
   }
 
+  bool pointerOverBarSurface(
+      const BarInstance& instance, const BarSurfaceSpec& spec, const PointerPosition& pointer
+  ) {
+    if (instance.surface == nullptr) {
+      return false;
+    }
+    const double surfaceW = static_cast<double>(instance.surface->width());
+    const double surfaceH = static_cast<double>(instance.surface->height());
+    double x0 = static_cast<double>(instance.outputLogicalX) + spec.marginLeft;
+    double y0 = static_cast<double>(instance.outputLogicalY) + spec.marginTop;
+    if (instance.barConfig.position == "bottom") {
+      y0 = static_cast<double>(instance.outputLogicalY + instance.outputLogicalHeight) - spec.marginBottom - surfaceH;
+    } else if (instance.barConfig.position == "right") {
+      x0 = static_cast<double>(instance.outputLogicalX + instance.outputLogicalWidth) - spec.marginRight - surfaceW;
+    }
+    return pointer.x >= x0 && pointer.x < x0 + surfaceW && pointer.y >= y0 && pointer.y < y0 + surfaceH;
+  }
+
   float
   barInnerSurfaceExtension(const BarConfig& cfg, const ShadowStyle& shadow, float surfaceWidth, float surfaceHeight) {
     const auto base = computeBarSurfaceSpec(cfg, shadow);
@@ -2043,6 +2061,18 @@ bool Bar::instanceEffectivelyVisible(const BarInstance& instance) const noexcept
 
 bool Bar::instanceAcceptsPointerInput(const BarInstance& instance) const noexcept {
   return barSupportsSlideBehavior(instance.barConfig) || !instance.ipcLayoutReleased;
+}
+
+bool Bar::pointerOnBarByGlobalPosition(const BarInstance& instance) const {
+  if (m_platform == nullptr || instance.surface == nullptr) {
+    return false;
+  }
+  const auto pointer = m_platform->pointerPositionGlobal();
+  if (!pointer.has_value()) {
+    return false;
+  }
+  const auto spec = computeBarSurfaceSpec(instance.barConfig, m_config->config().shell.shadow);
+  return pointerOverBarSurface(instance, spec, *pointer);
 }
 
 bool Bar::isVisible() const noexcept {
@@ -4412,7 +4442,7 @@ void Bar::setSuperHold(bool held) {
           m_hoveredInstance = &inst;
         }
       };
-      auto finishSuperRelease = [this, syncPointerState](BarInstance& inst) {
+      auto finishSuperRelease = [this, syncPointerState](BarInstance& inst, bool pointerOnBarByRect) {
         syncPointerState(inst);
         const bool suppressHide =
             (m_autoHideSuppressionCallback != nullptr) ? m_autoHideSuppressionCallback(inst) : false;
@@ -4422,8 +4452,18 @@ void Bar::setSuperHold(bool held) {
             );
         // Keep the bar up while the pointer is actually over it. Normal pointer
         // leave handling then owns the hide, instead of the release snapping it
-        // away before the user can click a widget.
-        const bool keepVisible = suppressHide || inst.pointerInside || smartPinned;
+        // away before the user can click a widget. The compositor query covers
+        // the stationary-pointer case: a layer surface that appears under the
+        // cursor does not get wl_pointer.enter until the pointer moves.
+        const bool pointerOnBar = pointerOnBarByRect || inst.pointerInside;
+        kLog.debug(
+            "super release: pointer_inside={} pointer_on_bar={} suppress={} smart_pinned={}",
+            inst.pointerInside,
+            pointerOnBar,
+            suppressHide,
+            smartPinned
+        );
+        const bool keepVisible = suppressHide || pointerOnBar || smartPinned;
         inst.smartAutoHidePinnedVisible = smartPinned;
         inst.superDismissed = !keepVisible;
         inst.superDismissedAt = std::chrono::steady_clock::now();
@@ -4452,9 +4492,10 @@ void Bar::setSuperHold(bool held) {
           && shell::smart_auto_hide::smartWantsPinnedVisible(
               *m_platform, instance->output, instance->barConfig.smartAutoHideWorkspaces
           );
-      if (suppressHide || instance->pointerInside || smartPinned) {
+      const bool pointerOnBarByRect = pointerOnBarByGlobalPosition(*instance);
+      if (suppressHide || instance->pointerInside || pointerOnBarByRect || smartPinned) {
         instance->superReleaseTimer.stop();
-        finishSuperRelease(*instance);
+        finishSuperRelease(*instance, pointerOnBarByRect);
       } else {
         // The bar just appeared under a stationary pointer. Compositors may
         // deliver the pointer Enter only on the next commit or frame, so the
@@ -4471,7 +4512,8 @@ void Bar::setSuperHold(bool held) {
               if (inst->superHeld || inst->superPending || !inst->barConfig.isAutoHideEnabled()) {
                 return;
               }
-              finishSuperRelease(*inst);
+              const bool pointerOnBarByRectAfterGrace = pointerOnBarByGlobalPosition(*inst);
+              finishSuperRelease(*inst, pointerOnBarByRectAfterGrace);
             }
         );
       }

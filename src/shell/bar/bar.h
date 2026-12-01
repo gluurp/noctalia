@@ -163,6 +163,11 @@ private:
   void syncBarSurfaceChrome(BarInstance& instance);
   void clearInstancePointerState(BarInstance& instance);
   bool instanceAcceptsPointerInput(const BarInstance& instance) const noexcept;
+  // Compositor-reported global pointer position, hit-tested against this bar's
+  // screen rectangle. Used at Super release for a stationary pointer, where the
+  // compositor never sends wl_pointer.enter for the layer surface that just
+  // appeared underneath it.
+  bool pointerOnBarByGlobalPosition(const BarInstance& instance) const;
   bool shouldReserveExclusiveZone(const BarInstance& instance) const noexcept;
   bool barContentVisuallyShown(const BarInstance& instance) const noexcept;
   void revealAutoHideBar(BarInstance& instance);

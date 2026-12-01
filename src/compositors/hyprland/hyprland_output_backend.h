@@ -1,6 +1,7 @@
 #pragma once
 
 #include "compositors/hyprland/hyprland_event_handler.h"
+#include "compositors/pointer_backend.h"
 
 #include <optional>
 #include <string>
@@ -16,6 +17,7 @@ public:
   explicit HyprlandOutputBackend(compositors::hyprland::HyprlandRuntime& runtime);
   std::optional<std::string> focusedOutputName() const;
   std::unordered_map<std::string, bool> outputPowerStates() const;
+  std::optional<PointerPosition> pointerPositionGlobal() const;
 
   void handleEvent(std::string_view event, std::string_view data) override;
   void notifyCleanup() override;

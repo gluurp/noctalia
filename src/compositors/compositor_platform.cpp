@@ -58,6 +58,7 @@ namespace compositors {
     virtual std::optional<std::string> focusedOutputName() const = 0;
     virtual std::unordered_map<std::string, bool> outputPowerStates() const = 0;
     virtual void setOutputPowerChangeCallback(CompositorPlatform::ChangeCallback callback) = 0;
+    virtual std::optional<PointerPosition> pointerPositionGlobal() const { return std::nullopt; }
   };
 
   class OutputPowerBackend {
@@ -269,6 +270,13 @@ namespace {
         return m_backend.outputPowerStates();
       }
       return {};
+    }
+
+    std::optional<PointerPosition> pointerPositionGlobal() const override {
+      if constexpr (requires { m_backend.pointerPositionGlobal(); }) {
+        return m_backend.pointerPositionGlobal();
+      }
+      return std::nullopt;
     }
 
     void setOutputPowerChangeCallback(CompositorPlatform::ChangeCallback callback) override {
@@ -745,6 +753,18 @@ wl_output* CompositorPlatform::outputForSurface(wl_surface* surface) const noexc
 }
 
 bool CompositorPlatform::hasPointerPosition() const noexcept { return m_wayland.hasPointerPosition(); }
+
+std::optional<PointerPosition> CompositorPlatform::pointerPositionGlobal() const {
+  for (const auto& backend : m_focusedOutputBackends) {
+    if (backend == nullptr) {
+      continue;
+    }
+    if (auto position = backend->pointerPositionGlobal(); position.has_value()) {
+      return position;
+    }
+  }
+  return std::nullopt;
+}
 
 wl_surface* CompositorPlatform::lastPointerSurface() const noexcept { return m_wayland.lastPointerSurface(); }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "compositors/keyboard_backend.h"
+#include "compositors/pointer_backend.h"
 #include "compositors/workspace_backend.h"
 #include "shell/wayland/wayland_toplevels.h"
 #include "wayland/wayland_connection.h"
@@ -89,6 +90,10 @@ public:
   wl_surface* lastKeyboardSurface() const noexcept;
   double lastPointerX() const noexcept;
   double lastPointerY() const noexcept;
+  // Global pointer position in compositor layout coordinates, when the
+  // compositor can report it. Surface-local pointer data cannot answer this
+  // for a stationary cursor, which is why the bar needs the compositor query.
+  std::optional<PointerPosition> pointerPositionGlobal() const;
   std::uint32_t lastInputSerial() const noexcept;
   zwlr_layer_surface_v1* layerSurfaceFor(wl_surface* surface) const noexcept;
   void stopKeyRepeat();
