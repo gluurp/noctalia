@@ -27,3 +27,6 @@ result-*
 
 # Docs formatter dependencies
 node_modules/
+
+# Agent scratch
+.opencode/
