@@ -4397,9 +4397,18 @@ void Bar::startSuperRevealTimer(BarInstance& instance) {
   });
 }
 
-void Bar::setSuperHold(bool held) {
+void Bar::setSuperHold(bool held) { setSuperHoldInternal(held, false); }
+
+void Bar::setSuperHoldInternal(bool held, bool focusChange) {
   m_superHeld = held;
+  if (!held) {
+    m_superFocusTimer.stop();
+    m_superFocusedOutput = nullptr;
+  }
   wl_output* focused = (m_platform != nullptr) ? m_platform->preferredInteractiveOutput() : nullptr;
+  if (held) {
+    m_superFocusedOutput = focused;
+  }
 
   for (const auto& instanceUp : m_instances) {
     BarInstance* instance = instanceUp.get();
@@ -4503,7 +4512,7 @@ void Bar::setSuperHold(bool held) {
           m_hoveredInstance = &inst;
         }
       };
-      auto finishSuperRelease = [this, syncPointerState](BarInstance& inst, bool pointerOnBarByRect) {
+      auto finishSuperRelease = [this, syncPointerState, focusChange](BarInstance& inst, bool pointerOnBarByRect) {
         syncPointerState(inst);
         const bool suppressHide =
             (m_autoHideSuppressionCallback != nullptr) ? m_autoHideSuppressionCallback(inst) : false;
@@ -4517,14 +4526,7 @@ void Bar::setSuperHold(bool held) {
         // the stationary-pointer case: a layer surface that appears under the
         // cursor does not get wl_pointer.enter until the pointer moves.
         const bool pointerOnBar = pointerOnBarByRect || inst.pointerInside;
-        kLog.debug(
-            "super release: pointer_inside={} pointer_on_bar={} suppress={} smart_pinned={}",
-            inst.pointerInside,
-            pointerOnBar,
-            suppressHide,
-            smartPinned
-        );
-        const bool keepVisible = suppressHide || pointerOnBar || smartPinned;
+        const bool keepVisible = !focusChange && (suppressHide || pointerOnBar || smartPinned);
         inst.smartAutoHidePinnedVisible = smartPinned;
         inst.superDismissed = !keepVisible;
         inst.superDismissedAt = std::chrono::steady_clock::now();
@@ -4553,8 +4555,15 @@ void Bar::setSuperHold(bool held) {
           && shell::smart_auto_hide::smartWantsPinnedVisible(
               *m_platform, instance->output, instance->barConfig.smartAutoHideWorkspaces
           );
+      if (focusChange && instance->barConfig.revealOnSuper != BarSuperReveal::Focused
+          && instance->barConfig.revealOnSuper != BarSuperReveal::HoverFocused) {
+        continue;
+      }
       const bool pointerOnBarByRect = pointerOnBarByGlobalPosition(*instance);
-      if (suppressHide || instance->pointerInside || pointerOnBarByRect || smartPinned) {
+      if (focusChange) {
+        instance->superReleaseTimer.stop();
+        finishSuperRelease(*instance, false);
+      } else if (suppressHide || instance->pointerInside || pointerOnBarByRect || smartPinned) {
         instance->superReleaseTimer.stop();
         finishSuperRelease(*instance, pointerOnBarByRect);
       } else {
@@ -4600,6 +4609,40 @@ void Bar::setSuperHold(bool held) {
     }
     syncBarAutoHideInputRegion(*instance);
   }
+
+  if (held) {
+    scheduleSuperFocusWatch();
+  }
+}
+
+void Bar::scheduleSuperFocusWatch() {
+  m_superFocusTimer.stop();
+  if (!m_superHeld || m_platform == nullptr) {
+    return;
+  }
+  const bool anyFocusedScope = std::ranges::any_of(m_instances, [](const auto& inst) {
+    if (inst == nullptr || !inst->barConfig.enabled || !inst->barConfig.isAutoHideEnabled()) {
+      return false;
+    }
+    const BarSuperReveal reveal = inst->barConfig.revealOnSuper;
+    return reveal == BarSuperReveal::Focused || reveal == BarSuperReveal::HoverFocused;
+  });
+  if (!anyFocusedScope) {
+    return;
+  }
+  m_superFocusTimer.start(std::chrono::milliseconds(100), [this] {
+    if (!m_superHeld || m_platform == nullptr) {
+      return;
+    }
+    wl_output* focused = m_platform->preferredInteractiveOutput();
+    if (focused == m_superFocusedOutput) {
+      scheduleSuperFocusWatch();
+      return;
+    }
+    m_superFocusedOutput = focused;
+    setSuperHoldInternal(false, true);
+    setSuperHoldInternal(true, false);
+  });
 }
 
 bool Bar::anySuperRevealEnabled() const {

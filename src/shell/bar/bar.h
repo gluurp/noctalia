@@ -172,6 +172,11 @@ private:
   bool barContentVisuallyShown(const BarInstance& instance) const noexcept;
   void revealAutoHideBar(BarInstance& instance);
   void startSuperRevealTimer(BarInstance& instance);
+  // Shared press/release implementation. A focus change releases the
+  // focused-scope bars (without the pointer/panel exceptions) and presses again
+  // against the newly focused output.
+  void setSuperHoldInternal(bool held, bool focusChange);
+  void scheduleSuperFocusWatch();
   bool isWorkspacePeekActive() const noexcept;
   void applyPendingWorkspaceReveal();
   void reevaluateSmartAutoHide();
@@ -242,6 +247,9 @@ private:
   // Global Super state for the hover reveal modes: an enter can arrive after
   // the press, so the per-instance superHeld is not enough.
   bool m_superHeld = false;
+  // Focused and HoverFocused reveal modes follow focus changes while Super is held.
+  Timer m_superFocusTimer;
+  wl_output* m_superFocusedOutput = nullptr;
   std::function<bool(const BarInstance&)> m_autoHideSuppressionCallback;
   noctalia::bar::WidgetActionDispatcher m_actionDispatcher;
   Timer m_workspaceRevealDebounce;
