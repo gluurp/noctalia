@@ -1,4 +1,5 @@
 #include "config/config_types.h"
+#include "config/corner_overrides.h"
 #include "config/schema/ranges.h"
 #include "i18n/i18n.h"
 #include "render/text/system_font.h"
@@ -15,6 +16,7 @@
 #include "ui/style.h"
 #include "util/file_utils.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <filesystem>
@@ -205,6 +207,27 @@ namespace settings::registry {
           tr("settings.schema.appearance.corner-roundness.description"), {"shell", "corner_radius_scale"},
           std::move(slider), "rounded corners radius"
       ));
+    }
+    for (const auto& surface : kCornerOverrideSurfaces) {
+      const std::string id(surface.id);
+      std::string key = id;
+      std::ranges::replace(key, '_', '-');
+      const std::string label = tr("settings.schema.appearance.corner-overrides.surfaces." + key);
+      entries.push_back(makeEntry(
+          SettingsSection::Appearance, "corners", tr("settings.schema.appearance.corner-overrides.toggle.label", "surface", label),
+          tr("settings.schema.appearance.corner-overrides.toggle.description", "surface", label),
+          {"shell", "corner_overrides", id, "enabled"}, ToggleSetting{(cfg.shell.cornerOverrides.*surface.member).enabled},
+          "rounded corners radius roundness override per surface " + id
+      ));
+      auto slider = makeEntry(
+          SettingsSection::Appearance, "corners", tr("settings.schema.appearance.corner-overrides.scale.label", "surface", label),
+          tr("settings.schema.appearance.corner-overrides.scale.description", "surface", label),
+          {"shell", "corner_overrides", id, "scale"},
+          sliderFor((cfg.shell.cornerOverrides.*surface.member).scale, noctalia::config::schema::kCornerRadiusScaleRange, false),
+          "rounded corners radius roundness override per surface " + id
+      );
+      slider.visibleWhen = [member = surface.member](const Config& c) { return (c.shell.cornerOverrides.*member).enabled; };
+      entries.push_back(std::move(slider));
     }
     {
       const ColorSpec pickerColor = *effectiveShellAppIconColorizationTint(cfg.shell, true);

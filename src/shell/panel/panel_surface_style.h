@@ -7,10 +7,17 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <string_view>
 
 // Sizing and styling shared by the panel surfaces: PanelManager's single active
 // panel and PersistentPanelHost's long-lived ones.
 namespace shell::panel_surface {
+
+  // Corner-scale bucket for a panel surface: the control center has its own
+  // radius set, every other panel shares the generic "panels" set.
+  inline std::string_view cornerSurfaceIdForPanel(std::string_view panelId) noexcept {
+    return panelId == "control-center" ? "control_center" : "panels";
+  }
 
   // Extra margin around the shadow bleed. The shadow is drawn inside the surface,
   // so a surface sized to the bleed alone clips its own outermost falloff row.

@@ -2,6 +2,10 @@
 
 #include "ui/signal.h"
 
+#include <memory>
+#include <optional>
+#include <string_view>
+
 struct Radii;
 
 namespace Style {
@@ -135,11 +139,44 @@ namespace Style {
   void setCloseButtonsEnabled(bool enabled);
   Signal<>& closeButtonsChanged();
 
+  // Per-surface corner roundness. A source holds an optional override of the global scale; surfaces and
+  // controls that carry a source resolve their radii against it instead of the shell-wide value.
+  struct CornerScaleSource {
+    std::optional<float> override;
+    Signal<> changed;
+  };
+  using CornerScaleSourcePtr = std::shared_ptr<CornerScaleSource>;
+
+  // Shared source for a named surface ("settings", "osd", ...), created on first use.
+  CornerScaleSourcePtr cornerScaleSource(std::string_view surface);
+  // Sets the override (nullopt = follow the global scale). Emits the source's `changed` and
+  // `cornerRadiusChanged()` only when the effective value moves.
+  void setCornerScaleOverride(std::string_view surface, std::optional<float> scale);
+  // The source that is current on this thread (set by ScopedCornerScale), or null.
+  CornerScaleSourcePtr activeCornerScaleSource() noexcept;
+  // Global scale resolved through `source` (null = plain global).
+  float effectiveCornerScale(const CornerScaleSource* source) noexcept;
+
+  // While alive, every radius computed on this thread (`scaledRadius*`, `cornerRadiusScale`) and every
+  // control constructed on it uses `source`. Null source clears the scope.
+  class ScopedCornerScale {
+  public:
+    explicit ScopedCornerScale(CornerScaleSourcePtr source) noexcept;
+    ~ScopedCornerScale();
+    ScopedCornerScale(const ScopedCornerScale&) = delete;
+    ScopedCornerScale& operator=(const ScopedCornerScale&) = delete;
+
+  private:
+    CornerScaleSourcePtr m_previous;
+  };
+
   float scaledRadius(float radius, float localScale = 1.0F) noexcept;
   Radii scaledRadii(const Radii& radii, float localScale = 1.0F) noexcept;
   float scaledRadiusSm(float localScale = 1.0F) noexcept;
   float scaledRadiusMd(float localScale = 1.0F) noexcept;
   float scaledRadiusLg(float localScale = 1.0F) noexcept;
   float scaledRadiusXl(float localScale = 1.0F) noexcept;
+  // Same as scaledRadius, but with an explicit corner roundness instead of the global one.
+  float scaledRadiusWith(float radius, float localScale, float cornerScale) noexcept;
 
 } // namespace Style

@@ -353,6 +353,7 @@ namespace shell::dock {
 
     menu->surface = std::make_unique<PopupSurface>(platform.wayland());
     menu->surface->setRenderContext(&renderContext);
+    menu->surface->setCornerScaleSource(Style::cornerScaleSource("menus"));
     menu->chrome = menuChrome;
 
     auto* menuPtr = menu.get();

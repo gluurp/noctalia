@@ -3,6 +3,7 @@
 #include "core/timer_manager.h"
 #include "render/core/render_styles.h"
 #include "render/render_target.h"
+#include "ui/style.h"
 
 #include <chrono>
 #include <cstdint>
@@ -93,6 +94,9 @@ public:
   // Declares the whole surface opaque, or not, from its next commit, so the compositor can skip what lies beneath it.
   void setOpaque(bool opaque);
   void setDebugName(std::string name);
+  // Runs this surface's configure/prepare/update/tick callbacks inside the source's corner scope, so everything
+  // built there resolves corner radii against it. Rebuilds the scene when the source's override changes.
+  void setCornerScaleSource(Style::CornerScaleSourcePtr source);
 
   // Approximates a rounded rectangle as a stack of horizontal axis-aligned strips
   // suitable for `wl_region` (which has no curve primitives). The four corner radii
@@ -205,6 +209,8 @@ private:
   std::string m_debugName;
   std::shared_ptr<InvalidationToken> m_invalidationToken = std::make_shared<InvalidationToken>();
   ConfigureCallback m_configureCallback;
+  Style::CornerScaleSourcePtr m_cornerScaleSource;
+  Signal<>::ScopedConnection m_cornerScaleConn;
   PrepareFrameCallback m_prepareFrameCallback;
   UpdateCallback m_updateCallback;
   FrameTickCallback m_frameTickCallback;

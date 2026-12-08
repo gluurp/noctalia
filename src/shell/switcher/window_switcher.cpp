@@ -1750,6 +1750,7 @@ void WindowSwitcher::ensureSurface() {
   inst->surface = std::make_unique<LayerSurface>(*m_wayland, std::move(config));
   inst->surface->setRenderContext(m_renderContext);
   inst->surface->setAnimationManager(&inst->animations);
+  inst->surface->setCornerScaleSource(Style::cornerScaleSource("switcher"));
 
   auto* instPtr = inst.get();
   inst->surface->setConfigureCallback([instPtr](std::uint32_t /*width*/, std::uint32_t /*height*/) {

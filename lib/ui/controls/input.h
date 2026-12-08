@@ -295,6 +295,7 @@ private:
   Signal<>::ScopedConnection m_paletteConn;
   Signal<>::ScopedConnection m_inputBordersConn;
   Signal<>::ScopedConnection m_radiusConn;
+  Style::CornerScaleSourcePtr m_cornerSource = Style::activeCornerScaleSource();
 
   // Detects synchronous self-destruction from user callbacks (onSubmit/onKeyEvent
   // can close a dialog that owns this Input). handleKey takes a weak_ptr to it and

@@ -1651,6 +1651,7 @@ bool Input::deleteSurroundingText(std::uint32_t beforeLength, std::uint32_t afte
 }
 
 void Input::applyVisualState() {
+  Style::ScopedCornerScale cornerScope(m_cornerSource);
   const bool focused = m_inputArea != nullptr && m_inputArea->focused();
   const bool clearButtonHovered = m_clearButtonArea != nullptr && m_clearButtonArea->hovered();
   const bool inputHovered = (m_inputArea != nullptr && m_inputArea->hovered()) || clearButtonHovered;

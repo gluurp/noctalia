@@ -45,6 +45,7 @@ namespace settings {
 
   std::unique_ptr<Node>
   SettingsSheet::build(std::function<void()> closeAction, std::function<void()> dismissSelectDropdown) {
+    const Style::ScopedCornerScale cornerScope(Style::cornerScaleSource("settings"));
     clearNodePointers();
     m_closeAction = std::move(closeAction);
     m_dismissSelectDropdown = std::move(dismissSelectDropdown);

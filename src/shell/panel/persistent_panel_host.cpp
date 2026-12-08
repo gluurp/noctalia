@@ -247,6 +247,7 @@ void PersistentPanelHost::open(const std::string& id, wl_output* output, std::st
   };
 
   instance->surface = std::make_unique<LayerSurface>(m_platform->wayland(), std::move(surfaceConfig));
+  instance->surface->setCornerScaleSource(Style::cornerScaleSource("panels"));
   auto* raw = instance.get();
   instance->surface->setRenderContext(m_renderContext);
   instance->surface->setAnimationManager(&instance->animations);

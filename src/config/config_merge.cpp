@@ -207,9 +207,14 @@ namespace noctalia::config {
     return dirs;
   }
 
-  MergeResult mergeConfigWithIncludes(std::string_view configDir, std::span<const std::string> systemConfigDirs) {
+  MergeResult mergeConfigWithIncludes(
+      std::string_view configDir, std::span<const std::string> systemConfigDirs, std::string_view skipFile
+  ) {
     MergeResult out;
     std::set<std::filesystem::path> visited;
+    if (!skipFile.empty()) {
+      visited.insert(canonicalKey(std::filesystem::path(skipFile)));
+    }
     const std::filesystem::path userDir = configDir.empty() ? std::filesystem::path{} : canonicalKey(configDir);
 
     for (const auto& systemDir : systemConfigDirs | std::views::reverse) {

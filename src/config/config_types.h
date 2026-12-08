@@ -1191,6 +1191,32 @@ constexpr EnumOption<ScreenshotFormat> kScreenshotFormats[] = {
     {ScreenshotFormat::Jxl, "jxl", "settings.options.screenshot.format.jxl"},
 };
 
+// Per-surface corner roundness. While `enabled`, the surface uses `scale` (0 = square, 1 = default, 2 = extra round)
+// instead of `[shell] corner_radius_scale`.
+struct SurfaceCornerOverride {
+  bool enabled = false;
+  float scale = 1.0F;
+
+  bool operator==(const SurfaceCornerOverride&) const = default;
+};
+
+struct CornerOverridesConfig {
+  SurfaceCornerOverride notification;
+  SurfaceCornerOverride osd;
+  SurfaceCornerOverride settings;
+  SurfaceCornerOverride controlCenter;
+  SurfaceCornerOverride panels;
+  SurfaceCornerOverride dock;
+  SurfaceCornerOverride tooltip;
+  SurfaceCornerOverride menus;
+  SurfaceCornerOverride dialogs;
+  SurfaceCornerOverride lockscreen;
+  SurfaceCornerOverride desktop;
+  SurfaceCornerOverride switcher;
+
+  bool operator==(const CornerOverridesConfig&) const = default;
+};
+
 struct ShellConfig {
   struct AnimationConfig {
     bool enabled = true;
@@ -1404,6 +1430,7 @@ struct ShellConfig {
   };
 
   float cornerRadiusScale = 1.0F;
+  CornerOverridesConfig cornerOverrides;
   bool buttonBorders = true;
   bool inputBorders = true;
   bool popupBorders = true;

@@ -68,5 +68,6 @@ private:
   Signal<>::ScopedConnection m_paletteConn;
   std::optional<float> m_styleRadiusBase;
   std::optional<Signal<>::ScopedConnection> m_radiusConn;
+  Style::CornerScaleSourcePtr m_cornerSource = Style::activeCornerScaleSource();
   float m_styleRadiusScale = 1.0F;
 };

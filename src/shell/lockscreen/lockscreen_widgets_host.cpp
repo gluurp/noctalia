@@ -10,6 +10,7 @@
 #include "shell/lockscreen/lockscreen_login_box.h"
 #include "time/time_format.h"
 #include "ui/builders.h"
+#include "ui/style.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
@@ -224,6 +225,7 @@ void LockscreenWidgetsHost::syncSurfaces(LockScreen& lockScreen) {
 void LockscreenWidgetsHost::createInstance(
     const DesktopWidgetState& state, LockSurface& surface, const WaylandOutput& output
 ) {
+  const Style::ScopedCornerScale cornerScope(Style::cornerScaleSource("lockscreen"));
   if (m_factory == nullptr || m_renderContext == nullptr) {
     return;
   }

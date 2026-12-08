@@ -86,6 +86,7 @@ private:
   Signal<>::ScopedConnection m_paletteConn;
   Signal<>::ScopedConnection m_inputBordersConn;
   Signal<>::ScopedConnection m_radiusConn;
+  Style::CornerScaleSourcePtr m_cornerSource = Style::activeCornerScaleSource();
 
   std::function<void(std::size_t, std::string_view)> m_onSelectionChanged;
 };

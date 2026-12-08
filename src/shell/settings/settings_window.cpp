@@ -462,6 +462,7 @@ void SettingsWindow::open(std::string context) {
 
   m_surface = std::make_unique<ToplevelSurface>(*m_wayland);
   m_surface->setRenderContext(m_renderContext);
+  m_surface->setCornerScaleSource(Style::cornerScaleSource("settings"));
   m_surface->renderTarget().setTextScale(m_textScale);
   m_surface->setAnimationManager(&m_animations);
 

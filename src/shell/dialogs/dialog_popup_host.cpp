@@ -107,6 +107,7 @@ bool DialogPopupHost::openPopup(std::uint32_t width, std::uint32_t height) {
 
   auto surface = std::make_unique<PopupSurface>(*m_wayland);
   surface->setRenderContext(m_renderContext);
+  surface->setCornerScaleSource(Style::cornerScaleSource(cornerSurfaceId()));
   surface->renderTarget().setTextScale(m_textScale);
   surface->setAnimationManager(&m_animations);
   surface->setConfigureCallback([this](std::uint32_t /*w*/, std::uint32_t /*h*/) { requestLayout(); });
@@ -164,6 +165,7 @@ bool DialogPopupHost::openPopupAsChild(PopupSurfaceConfig config, const XdgPopup
 
   auto surface = std::make_unique<PopupSurface>(*m_wayland);
   surface->setRenderContext(m_renderContext);
+  surface->setCornerScaleSource(Style::cornerScaleSource(cornerSurfaceId()));
   surface->renderTarget().setTextScale(m_textScale);
   surface->setAnimationManager(&m_animations);
   surface->setConfigureCallback([this](std::uint32_t /*w*/, std::uint32_t /*h*/) { requestLayout(); });

@@ -698,6 +698,7 @@ void TrayMenu::ensureSurface() {
   inst->output = output;
   inst->surface = std::make_unique<PopupSurface>(*m_wayland);
   inst->surface->setRenderContext(m_renderContext);
+  inst->surface->setCornerScaleSource(Style::cornerScaleSource("menus"));
   auto* instPtr = inst.get();
 
   inst->surface->setConfigureCallback([instPtr](uint32_t /*width*/, uint32_t /*height*/) {
@@ -1172,6 +1173,7 @@ void TrayMenu::openSubmenuAtLevel(std::size_t levelIndex, std::int32_t parentEnt
   inst->output = parentMenu->output;
   inst->surface = std::make_unique<PopupSurface>(*m_wayland);
   inst->surface->setRenderContext(m_renderContext);
+  inst->surface->setCornerScaleSource(Style::cornerScaleSource("menus"));
   inst->submenuDirection = subDir;
   inst->chrome = chrome;
   auto* instPtr = inst.get();

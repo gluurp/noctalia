@@ -1465,6 +1465,7 @@
         "clipboard": "Clipboard",
         "community": "Community",
         "control-center": "Control Center",
+        "corners": "Corner Roundness",
         "dead-zone": "Dead Zone",
         "directories": "Directories",
         "display": "Display",
@@ -1988,6 +1989,30 @@
           "description": "Choose a palette from the community catalog",
           "label": "Community Palette",
           "search-placeholder": "Search palettes…"
+        },
+        "corner-overrides": {
+          "scale": {
+            "description": "Corner roundness for {surface} while its override is on (0 = square, 1 = default, 2 = extra round)",
+            "label": "{surface} Corner Roundness"
+          },
+          "surfaces": {
+            "control-center": "Control Center",
+            "desktop": "Desktop Widgets",
+            "dialogs": "Dialogs",
+            "dock": "Dock",
+            "lockscreen": "Lock Screen",
+            "menus": "Menus and Popups",
+            "notification": "Notification Toasts",
+            "osd": "OSD",
+            "panels": "Panels",
+            "settings": "Settings Window",
+            "switcher": "Window Switcher",
+            "tooltip": "Tooltips"
+          },
+          "toggle": {
+            "description": "Give {surface} its own corner roundness instead of the global Corner Roundness",
+            "label": "Override {surface} Corners"
+          }
         },
         "corner-roundness": {
           "description": "Scale corner radius across shell UI containers and controls",

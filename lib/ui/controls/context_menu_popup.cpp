@@ -104,6 +104,7 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
 
   m_surface = std::make_unique<PopupSurface>(m_wayland);
   m_surface->setRenderContext(&m_renderContext);
+  m_surface->setCornerScaleSource(Style::cornerScaleSource("menus"));
   m_surface->renderTarget().setTextScale(request.textScale);
 
   auto* self = this;

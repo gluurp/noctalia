@@ -461,7 +461,10 @@ void Surface::onConfigure(std::uint32_t width, std::uint32_t height) {
   );
 
   if (m_configureCallback) {
-    const float callbackMs = elapsedMs([this] { m_configureCallback(m_width, m_height); });
+    const float callbackMs = elapsedMs([this] {
+      Style::ScopedCornerScale cornerScope(m_cornerScaleSource);
+      m_configureCallback(m_width, m_height);
+    });
     logSlowSurfaceOperation(
         callbackMs, "surface configure callback took {:.1F}ms ({}, {}x{} logical)", callbackMs,
         static_cast<const void*>(this), m_width, m_height
@@ -472,6 +475,17 @@ void Surface::onConfigure(std::uint32_t width, std::uint32_t height) {
 }
 
 void Surface::onFrameCallbackDone() {}
+
+void Surface::setCornerScaleSource(Style::CornerScaleSourcePtr source) {
+  m_cornerScaleSource = std::move(source);
+  m_cornerScaleConn = {};
+  if (m_cornerScaleSource != nullptr) {
+    m_cornerScaleConn = m_cornerScaleSource->changed.connect([this] {
+      requestUpdate();
+      requestLayout();
+    });
+  }
+}
 
 void Surface::setConfigureCallback(ConfigureCallback callback) { m_configureCallback = std::move(callback); }
 
@@ -1312,7 +1326,10 @@ void Surface::preparePendingFrame() {
   m_layoutRequested = false;
   ScopedBoolFlag preparing{m_inPrepareFrame};
   const float callbackMs =
-      elapsedMs([this, needsUpdate, needsLayout] { m_prepareFrameCallback(needsUpdate, needsLayout); });
+      elapsedMs([this, needsUpdate, needsLayout] {
+        Style::ScopedCornerScale cornerScope(m_cornerScaleSource);
+        m_prepareFrameCallback(needsUpdate, needsLayout);
+      });
   recordSurfaceProfileEvent(*this, SurfaceProfileEvent::PrepareCallback, callbackMs);
   logSlowSurfaceOperation(
       callbackMs, "surface prepareFrame callback took {:.1F}ms ({}, {}x{} logical)", callbackMs,
@@ -1398,7 +1415,10 @@ void Surface::processQueuedFrameWork() {
     // work. Skip them until the target is ready; on wlroots compositors the
     // surface can be configured a frame before its EGL surface exists.
     if (m_frameTickCallback && ensureRenderTargetReady()) {
-      const float callbackMs = elapsedMs([this, deltaMs] { m_frameTickCallback(deltaMs); });
+      const float callbackMs = elapsedMs([this, deltaMs] {
+        Style::ScopedCornerScale cornerScope(m_cornerScaleSource);
+        m_frameTickCallback(deltaMs);
+      });
       recordSurfaceProfileEvent(*this, SurfaceProfileEvent::FrameTick, callbackMs);
       logSlowSurfaceOperation(
           callbackMs, "surface frame tick callback took {:.1F}ms ({}, {}x{} logical)", callbackMs,
@@ -1407,7 +1427,10 @@ void Surface::processQueuedFrameWork() {
     }
 
     if (m_updateCallback) {
-      const float updateMs = elapsedMs([this] { m_updateCallback(); });
+      const float updateMs = elapsedMs([this] {
+        Style::ScopedCornerScale cornerScope(m_cornerScaleSource);
+        m_updateCallback();
+      });
       recordSurfaceProfileEvent(*this, SurfaceProfileEvent::UpdateCallback, updateMs);
       logSlowSurfaceOperation(
           updateMs, "surface update callback took {:.1F}ms ({}, {}x{} logical)", updateMs,

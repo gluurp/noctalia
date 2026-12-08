@@ -257,6 +257,7 @@ void Flex::setStyleRadii(const Radii& baseRadii, float localScale) {
 }
 
 void Flex::applyStyleRadius() {
+  Style::ScopedCornerScale cornerScope(m_cornerSource);
   if (!m_styleRadii || m_background == nullptr) {
     return;
   }

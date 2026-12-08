@@ -143,6 +143,7 @@ void Image::setStyleRadius(float baseRadius, float localScale) {
 }
 
 void Image::applyStyleRadius() {
+  Style::ScopedCornerScale cornerScope(m_cornerSource);
   if (!m_styleRadius) {
     return;
   }

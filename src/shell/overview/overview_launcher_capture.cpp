@@ -10,6 +10,7 @@
 #include "core/log.h"
 #include "shell/panel/panel_manager.h"
 #include "shell/wayland/layer_surface.h"
+#include "ui/style.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
 
@@ -143,6 +144,7 @@ void OverviewLauncherCapture::ensureSurfaces() {
     inst->output = output.output;
     inst->surface = std::make_unique<LayerSurface>(*m_wayland, std::move(config));
     inst->surface->setRenderContext(m_renderContext);
+    inst->surface->setCornerScaleSource(Style::cornerScaleSource("switcher"));
     inst->surface->setConfigureCallback([](std::uint32_t /*width*/, std::uint32_t /*height*/) {});
     inst->surface->setClickThrough(true);
 

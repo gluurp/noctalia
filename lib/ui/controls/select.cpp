@@ -333,6 +333,7 @@ void Select::handleKey(std::uint32_t sym, std::uint32_t /*utf32*/, std::uint32_t
 }
 
 void Select::applyVisualState() {
+  Style::ScopedCornerScale cornerScope(m_cornerSource);
   if (m_triggerLabel == nullptr || m_triggerGlyph == nullptr || m_triggerBackground == nullptr) {
     return;
   }

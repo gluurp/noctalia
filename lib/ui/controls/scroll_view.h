@@ -120,6 +120,7 @@ private:
   Signal<>::ScopedConnection m_paletteConn;
   std::optional<float> m_backgroundRadiusBase = Style::radiusMd;
   std::optional<Signal<>::ScopedConnection> m_radiusConn;
+  Style::CornerScaleSourcePtr m_cornerSource = Style::activeCornerScaleSource();
   float m_backgroundRadiusScale = 1.0F;
 
   float m_viewportPaddingH = Style::spaceXs;

@@ -45,6 +45,10 @@ namespace noctalia::config {
   //     only the root file(s) that set it (plus their recursive includes).
   // Each file is loaded at most once; cycles are warned and skipped. The caller is
   // responsible for overlaying settings.toml afterwards (it is never include-expanded).
-  MergeResult mergeConfigWithIncludes(std::string_view configDir, std::span<const std::string> systemConfigDirs);
+  // `skipFile` (optional) is never loaded from the user dir: the caller overlays it itself, e.g. settings.toml when
+  // it is symlinked into the config dir, so GUI-written state is not mistaken for hand-written config.
+  MergeResult mergeConfigWithIncludes(
+      std::string_view configDir, std::span<const std::string> systemConfigDirs, std::string_view skipFile = {}
+  );
 
 } // namespace noctalia::config

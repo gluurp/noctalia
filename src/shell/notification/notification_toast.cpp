@@ -2378,6 +2378,7 @@ void NotificationToast::ensureSurfaces() {
     inst->surface->setConfigureCallback([instPtr](uint32_t /*w*/, uint32_t /*h*/) {
       instPtr->surface->requestLayout();
     });
+    inst->surface->setCornerScaleSource(Style::cornerScaleSource("notification"));
     inst->surface->setPrepareFrameCallback([this, instPtr](bool needsUpdate, bool needsLayout) {
       prepareFrame(*instPtr, needsUpdate, needsLayout);
     });
@@ -2519,6 +2520,7 @@ void NotificationToast::updateInputRegion(Instance& inst) const {
   if (inst.surface == nullptr) {
     return;
   }
+  const Style::ScopedCornerScale cornerScope(Style::cornerScaleSource("notification"));
 
   std::vector<InputRect> rects;
   std::vector<InputRect> blurRects;
@@ -2566,6 +2568,7 @@ InputArea* NotificationToast::buildCard(
     Instance& outputInstance, const PopupEntry& entry, Node** outCardContent, Node** outCardForeground,
     ProgressBar** outProgress, Node** outActionsRow, Node** outInlineReplyRow, Input** outInlineReplyInput
 ) {
+  const Style::ScopedCornerScale cornerScope(Style::cornerScaleSource("notification"));
   m_renderContext->makeCurrent(outputInstance.surface->renderTarget());
   Renderer& renderer = outputInstance.surface->renderTarget().renderer();
   const float scale = notificationUiScale(m_config);

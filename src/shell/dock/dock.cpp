@@ -772,6 +772,7 @@ void Dock::createInstance(const WaylandOutput& output) {
 
   instance->surface = std::make_unique<LayerSurface>(m_platform->wayland(), std::move(lsCfg));
   instance->surface->setRenderContext(m_renderContext);
+  instance->surface->setCornerScaleSource(Style::cornerScaleSource("dock"));
 
   auto* inst = instance.get();
   instance->surface->setConfigureCallback([inst](std::uint32_t /*w*/, std::uint32_t /*h*/) {

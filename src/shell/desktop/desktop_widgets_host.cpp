@@ -13,6 +13,7 @@
 #include "shell/wayland/layer_surface.h"
 #include "time/time_format.h"
 #include "ui/builders.h"
+#include "ui/style.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 
@@ -310,6 +311,7 @@ void DesktopWidgetsHost::syncInstances() {
 }
 
 void DesktopWidgetsHost::createInstance(const DesktopWidgetState& state, const WaylandOutput& output) {
+  const Style::ScopedCornerScale cornerScope(Style::cornerScaleSource("desktop"));
   if (m_factory == nullptr || m_renderContext == nullptr) {
     return;
   }
@@ -365,6 +367,7 @@ void DesktopWidgetsHost::createInstance(const DesktopWidgetState& state, const W
   instance->surface = std::make_unique<LayerSurface>(*m_wayland, std::move(surfaceConfig));
   instance->surface->setRenderContext(m_renderContext);
   instance->surface->setAnimationManager(&instance->animations);
+  instance->surface->setCornerScaleSource(Style::cornerScaleSource("desktop"));
 
   auto* rawInstance = instance.get();
   instance->widget->setAnimationManager(&instance->animations);

@@ -54,6 +54,7 @@ namespace settings {
     void close();
 
   protected:
+    virtual std::string_view cornerSurfaceId() const override { return "settings"; }
     void populateContent(Node* contentParent, std::uint32_t width, std::uint32_t height) override;
     void layoutSheet(float contentWidth, float contentHeight) override;
     void cancelToFacade() override;

@@ -4,6 +4,7 @@
 #include "compositors/compositor_detect.h"
 #include "compositors/compositor_event_subscriptions.h"
 #include "compositors/umbriel/umbriel_audio_provider.h"
+#include "config/corner_overrides.h"
 #include "config/config_types.h"
 #include "core/deferred_call.h"
 #include "core/input/keybind_matcher.h"
@@ -562,6 +563,10 @@ void Application::initStyleThemeAndWayland() {
   };
   auto applyStyleConfig = [this] {
     Style::setCornerRadiusScale(m_configService.config().shell.cornerRadiusScale);
+    for (const auto& surface : kCornerOverrideSurfaces) {
+      const auto& override = m_configService.config().shell.cornerOverrides.*surface.member;
+      Style::setCornerScaleOverride(surface.id, override.enabled ? std::optional<float>(override.scale) : std::nullopt);
+    }
     Style::setButtonBordersEnabled(m_configService.config().shell.buttonBorders);
     Style::setInputBordersEnabled(m_configService.config().shell.inputBorders);
     Style::setPopupBordersEnabled(m_configService.config().shell.popupBorders);

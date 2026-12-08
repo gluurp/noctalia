@@ -3,6 +3,7 @@
 #include "core/deferred_call.h"
 #include "render/core/renderer.h"
 #include "shell/settings/settings_modal_host.h"
+#include "ui/style.h"
 
 #include <algorithm>
 #include <utility>
@@ -22,6 +23,7 @@ namespace settings {
   }
 
   void SettingsSheetModal::open(SettingsSheetRequest request) {
+    const Style::ScopedCornerScale cornerScope(Style::cornerScaleSource("settings"));
     if (m_host == nullptr) {
       return;
     }
@@ -125,6 +127,7 @@ namespace settings {
   void SettingsSheetModal::clearStatusMessage() { setStatusMessage({}, false); }
 
   void SettingsSheetModal::rebuildBody() {
+    const Style::ScopedCornerScale cornerScope(Style::cornerScaleSource("settings"));
     if (!m_open || m_host == nullptr) {
       return;
     }

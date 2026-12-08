@@ -155,6 +155,7 @@ private:
   float m_radius = 0.0F;
   std::optional<float> m_styleRadius;
   std::optional<Signal<>::ScopedConnection> m_radiusConn;
+  Style::CornerScaleSourcePtr m_cornerSource = Style::activeCornerScaleSource();
   float m_styleRadiusScale = 1.0F;
   float m_padding = 0.0F;
   ImageFit m_fit = ImageFit::Contain;

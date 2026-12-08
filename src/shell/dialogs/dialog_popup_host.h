@@ -10,6 +10,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string_view>
 
 class Box;
 class InputArea;
@@ -184,6 +185,7 @@ protected:
   virtual void runUpdatePhase() {}
   virtual bool preDispatchKeyboard(const KeyboardEvent& /*event*/) { return false; }
   virtual void onSheetClose() {}
+  virtual std::string_view cornerSurfaceId() const { return "dialogs"; }
 
   // Owned shared state. Subclasses don't manipulate these directly outside
   // of the `populateContent` / `layoutSheet` hooks where appropriate.

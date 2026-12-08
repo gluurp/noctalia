@@ -82,6 +82,7 @@ void Box::setStyleRadii(const Radii& baseRadii, float localScale) {
 }
 
 void Box::applyStyleRadius() {
+  Style::ScopedCornerScale cornerScope(m_cornerSource);
   if (!m_styleRadii) {
     return;
   }

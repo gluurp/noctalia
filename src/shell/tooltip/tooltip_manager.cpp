@@ -406,6 +406,7 @@ void TooltipManager::showPopup() {
 
   m_surface = std::make_unique<PopupSurface>(*m_wayland);
   m_surface->setRenderContext(m_renderContext);
+  m_surface->setCornerScaleSource(Style::cornerScaleSource("tooltip"));
   m_surface->setDismissedCallback([this] { scheduleDestroyPopup(); });
 
   const bool initialized = m_pendingXdgParent != nullptr
@@ -576,6 +577,7 @@ void TooltipManager::refreshFromArea(InputArea* area) {
 }
 
 void TooltipManager::refreshPopupContent() {
+  const Style::ScopedCornerScale cornerScope(Style::cornerScaleSource("tooltip"));
   if (m_surface == nullptr || m_renderContext == nullptr || m_pendingArea == nullptr) {
     return;
   }

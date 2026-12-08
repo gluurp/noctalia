@@ -256,6 +256,7 @@ namespace settings {
   }
 
   std::optional<SettingsModalHost::ModalId> SettingsModalHost::push(SettingsModalRequest request) {
+    const Style::ScopedCornerScale cornerScope(Style::cornerScaleSource("settings"));
     if (m_impl->stackRoot == nullptr || m_impl->stackRoot->parent() == nullptr || !request.build) {
       return std::nullopt;
     }
@@ -284,6 +285,7 @@ namespace settings {
   }
 
   void SettingsModalHost::rebuildTop() {
+    const Style::ScopedCornerScale cornerScope(Style::cornerScaleSource("settings"));
     if (m_impl->entries.empty()) {
       return;
     }

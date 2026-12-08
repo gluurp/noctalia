@@ -590,6 +590,9 @@ void PanelManager::unregisterPanel(const std::string& id) {
 }
 
 void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest request) {
+  const Style::ScopedCornerScale cornerScope(
+      Style::cornerScaleSource(shell::panel_surface::cornerSurfaceIdForPanel(panelId))
+  );
   if (m_inTransition || m_afterCaptureClose) {
     return;
   }
@@ -992,6 +995,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
 
   const auto configureSurfaceCallbacks = [this](Surface& surface) {
     surface.setRenderContext(m_renderContext);
+    surface.setCornerScaleSource(Style::cornerScaleSource(shell::panel_surface::cornerSurfaceIdForPanel(m_activePanelId)));
     surface.setConfigureCallback([this](std::uint32_t /*width*/, std::uint32_t /*height*/) {
       if (m_surface != nullptr) {
         m_surface->requestLayout();
@@ -1755,6 +1759,9 @@ void PanelManager::destroyPanel() {
 }
 
 void PanelManager::togglePanel(const std::string& panelId, PanelOpenRequest request) {
+  const Style::ScopedCornerScale cornerScope(
+      Style::cornerScaleSource(shell::panel_surface::cornerSurfaceIdForPanel(panelId))
+  );
   if (m_persistentHost.hasPanel(panelId)) {
     if (m_persistentHost.isOpen(panelId)) {
       m_persistentHost.close(panelId);
@@ -1787,6 +1794,9 @@ void PanelManager::togglePanel(const std::string& panelId, PanelOpenRequest requ
 }
 
 void PanelManager::showPanel(const std::string& panelId, PanelOpenRequest request) {
+  const Style::ScopedCornerScale cornerScope(
+      Style::cornerScaleSource(shell::panel_surface::cornerSurfaceIdForPanel(panelId))
+  );
   if (m_persistentHost.hasPanel(panelId)) {
     if (!m_persistentHost.isOpen(panelId)) {
       openPanel(panelId, request);
@@ -1805,6 +1815,9 @@ void PanelManager::showPanel(const std::string& panelId, PanelOpenRequest reques
 }
 
 void PanelManager::togglePanel(const std::string& panelId) {
+  const Style::ScopedCornerScale cornerScope(
+      Style::cornerScaleSource(shell::panel_surface::cornerSurfaceIdForPanel(panelId))
+  );
   if (m_persistentHost.hasPanel(panelId)) {
     if (m_persistentHost.isOpen(panelId)) {
       m_persistentHost.close(panelId);

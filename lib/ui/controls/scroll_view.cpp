@@ -329,10 +329,12 @@ void ScrollView::bindStyleRadius() {
     return;
   }
   m_radiusConn = Style::cornerRadiusChanged().connect([this] { applyStyleRadius(); });
+  Style::ScopedCornerScale cornerScope(m_cornerSource);
   m_backgroundRadius = Style::scaledRadius(*m_backgroundRadiusBase, m_backgroundRadiusScale);
 }
 
 void ScrollView::applyStyleRadius() {
+  Style::ScopedCornerScale cornerScope(m_cornerSource);
   if (!m_backgroundRadiusBase) {
     return;
   }

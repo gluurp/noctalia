@@ -54,6 +54,7 @@ namespace settings {
   }
 
   void ConfigExportDialogModal::open(ConfigExportDialogRequest request) {
+    const Style::ScopedCornerScale cornerScope(Style::cornerScaleSource("settings"));
     if (m_host == nullptr) {
       return;
     }

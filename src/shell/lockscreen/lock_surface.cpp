@@ -156,6 +156,7 @@ namespace {
 } // namespace
 
 LockSurface::LockSurface(WaylandConnection& connection, ConfigService* config) : Surface(connection), m_config(config) {
+  const Style::ScopedCornerScale cornerScope(Style::cornerScaleSource("lockscreen"));
   {
     auto backgroundLayer = ui::node({});
     backgroundLayer->setZIndex(0);
@@ -659,6 +660,7 @@ LockSurface::LockSurface(WaylandConnection& connection, ConfigService* config) :
   m_root.setAnimationManager(&m_animations);
   setConfigureCallback([this](std::uint32_t /*width*/, std::uint32_t /*height*/) { requestLayout(); });
   setPrepareFrameCallback([this](bool needsUpdate, bool needsLayout) { prepareFrame(needsUpdate, needsLayout); });
+  setCornerScaleSource(Style::cornerScaleSource("lockscreen"));
   requestUpdate();
 }
 
@@ -1808,6 +1810,7 @@ void LockSurface::ensureLayoutChipInPasswordRow() {
 }
 
 void LockSurface::rebuildSessionButtons() {
+  const Style::ScopedCornerScale cornerScope(Style::cornerScaleSource("lockscreen"));
   if (m_sessionRow == nullptr) {
     return;
   }

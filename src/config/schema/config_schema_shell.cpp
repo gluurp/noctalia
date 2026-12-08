@@ -412,9 +412,38 @@ namespace noctalia::config::schema {
     }
   } // namespace
 
+  namespace {
+    const Schema<SurfaceCornerOverride>& surfaceCornerOverrideSchema() {
+      static const Schema<SurfaceCornerOverride> s = {
+          field(&SurfaceCornerOverride::enabled, "enabled"),
+          field(&SurfaceCornerOverride::scale, "scale", kCornerRadiusScaleRange),
+      };
+      return s;
+    }
+
+    const Schema<CornerOverridesConfig>& cornerOverridesSchema() {
+      static const Schema<CornerOverridesConfig> s = {
+          subTable(&CornerOverridesConfig::notification, "notification", surfaceCornerOverrideSchema()),
+          subTable(&CornerOverridesConfig::osd, "osd", surfaceCornerOverrideSchema()),
+          subTable(&CornerOverridesConfig::settings, "settings", surfaceCornerOverrideSchema()),
+          subTable(&CornerOverridesConfig::controlCenter, "control_center", surfaceCornerOverrideSchema()),
+          subTable(&CornerOverridesConfig::panels, "panels", surfaceCornerOverrideSchema()),
+          subTable(&CornerOverridesConfig::dock, "dock", surfaceCornerOverrideSchema()),
+          subTable(&CornerOverridesConfig::tooltip, "tooltip", surfaceCornerOverrideSchema()),
+          subTable(&CornerOverridesConfig::menus, "menus", surfaceCornerOverrideSchema()),
+          subTable(&CornerOverridesConfig::dialogs, "dialogs", surfaceCornerOverrideSchema()),
+          subTable(&CornerOverridesConfig::lockscreen, "lockscreen", surfaceCornerOverrideSchema()),
+          subTable(&CornerOverridesConfig::desktop, "desktop", surfaceCornerOverrideSchema()),
+          subTable(&CornerOverridesConfig::switcher, "switcher", surfaceCornerOverrideSchema()),
+      };
+      return s;
+    }
+  } // namespace
+
   const Schema<ShellConfig>& shellSchema() {
     static const Schema<ShellConfig> s = {
         field(&ShellConfig::cornerRadiusScale, "corner_radius_scale", kCornerRadiusScaleRange),
+        subTable(&ShellConfig::cornerOverrides, "corner_overrides", cornerOverridesSchema()),
         field(&ShellConfig::buttonBorders, "button_borders"),
         field(&ShellConfig::inputBorders, "input_borders"),
         field(&ShellConfig::popupBorders, "popup_borders"),

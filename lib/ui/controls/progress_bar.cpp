@@ -80,6 +80,7 @@ void ProgressBar::applyRadius(float radius) {
 }
 
 void ProgressBar::applyStyleRadius() {
+  Style::ScopedCornerScale cornerScope(m_cornerSource);
   if (!m_styleRadiusBase) {
     return;
   }
