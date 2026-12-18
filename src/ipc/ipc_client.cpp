@@ -19,7 +19,7 @@ namespace {
   std::string resolveSocketPath() {
     const char* runtime = std::getenv("XDG_RUNTIME_DIR");
     if (runtime == nullptr || runtime[0] == '\0') {
-      runtime = "/tmp";
+      return {};
     }
     const char* display = std::getenv("WAYLAND_DISPLAY");
     if (display == nullptr || display[0] == '\0') {
@@ -30,8 +30,33 @@ namespace {
 
 } // namespace
 
+bool IpcClient::reachable() {
+  const std::string path = resolveSocketPath();
+  if (path.empty()) {
+    return false;
+  }
+  const int fd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  if (fd < 0) {
+    return false;
+  }
+  sockaddr_un addr{};
+  addr.sun_family = AF_UNIX;
+  if (path.size() >= sizeof(addr.sun_path)) {
+    ::close(fd);
+    return false;
+  }
+  std::memcpy(addr.sun_path, path.c_str(), path.size() + 1);
+  const bool ok = ::connect(fd, reinterpret_cast<const sockaddr*>(&addr), sizeof(addr)) == 0;
+  ::close(fd);
+  return ok;
+}
+
 int IpcClient::send(const std::string& command) {
   const std::string path = resolveSocketPath();
+  if (path.empty()) {
+    std::println(stderr, "error: XDG_RUNTIME_DIR is not set; refusing insecure /tmp socket fallback");
+    return 1;
+  }
 
   const int fd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
   if (fd < 0) {

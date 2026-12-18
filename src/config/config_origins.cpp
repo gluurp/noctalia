@@ -2,18 +2,22 @@
 
 namespace noctalia::config {
 
-  void ConfigOriginIndex::record(const std::filesystem::path& file, const toml::table& tbl) {
+  void ConfigOriginIndex::record(const std::filesystem::path& file, const toml::table& tbl, std::string_view layer) {
     const std::string fileStr = file.string();
     std::string path;
     for (const auto& [key, node] : tbl) {
       path.assign(key.str());
-      recordInto(path, node, fileStr);
+      recordInto(path, node, fileStr, layer);
     }
   }
 
-  void ConfigOriginIndex::recordInto(std::string& path, const toml::node& node, const std::string& file) {
+  void ConfigOriginIndex::recordInto(
+      std::string& path, const toml::node& node, const std::string& file, std::string_view layer
+  ) {
     if (const auto& src = node.source(); src.begin.line != 0) {
-      m_entries.insert_or_assign(path, schema::SourceOrigin{file, src.begin.line, src.begin.column});
+      m_entries.insert_or_assign(
+          path, schema::SourceOrigin{file, src.begin.line, src.begin.column, std::string(layer)}
+      );
     }
     const auto* tbl = node.as_table();
     if (tbl == nullptr) {
@@ -23,7 +27,7 @@ namespace noctalia::config {
     for (const auto& [key, child] : *tbl) {
       path.push_back('.');
       path.append(key.str());
-      recordInto(path, child, file);
+      recordInto(path, child, file, layer);
       path.resize(parentSize);
     }
   }

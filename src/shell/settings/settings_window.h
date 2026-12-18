@@ -67,6 +67,10 @@ namespace noctalia::theme {
   struct GeneratedPalette;
 }
 
+namespace noctalia::profiles {
+  class ProfileService;
+}
+
 namespace settings {
   class PaletteInspectorContent;
   class SettingsDialogPresenter;
@@ -123,6 +127,7 @@ public:
     m_pluginRecommendations = recommendations;
   }
   void setPluginManager(scripting::PluginManager* manager) { m_pluginManager = manager; }
+  void setProfileService(noctalia::profiles::ProfileService* service) { m_profileService = service; }
   void setScreenSaverService(ScreenSaverService* service) { m_screenSaverService = service; }
   void setSyncGreeterAppearance(std::function<void()> callback) { m_syncGreeterAppearance = std::move(callback); }
   void setResetLauncherUsage(std::function<void()> callback) { m_resetLauncherUsage = std::move(callback); }
@@ -226,6 +231,12 @@ private:
   void openPluginSourceCreateEditor(std::optional<PluginSourceConfig> existing = std::nullopt);
   void openPluginSettingsEditor(std::string pluginId);
   void openPluginStore();
+  void applyProfile(std::string name);
+  void createProfile(std::string name);
+  void renameProfile(std::string oldName, std::string newName);
+  void deleteProfile(std::string name);
+  void rollbackProfile();
+  void setProfileStatus(std::string message, bool error);
   void openCommunityTemplateStore();
   void openPaletteInspector();
   void openBarWidgetEditorSheet(
@@ -268,6 +279,15 @@ private:
   ScreenSaverService* m_screenSaverService = nullptr;
   ConfigService* m_config = nullptr;
   scripting::PluginManager* m_pluginManager = nullptr;
+  noctalia::profiles::ProfileService* m_profileService = nullptr;
+  bool m_profileSwitching = false;
+  std::string m_profileSwitchingTo;
+  std::string m_profileStatusMessage;
+  bool m_profileStatusError = false;
+  bool m_profileCreating = false;
+  bool m_profileCreateCapture = false;
+  std::string m_profileRenamingName;
+  std::string m_profilePendingDelete;
   scripting::PluginRecommendations* m_pluginRecommendations = nullptr;
   // Cached PluginManager::list() — discovery can spawn git, so refresh it off the UI path.
   std::vector<scripting::PluginStatus> m_pluginList;

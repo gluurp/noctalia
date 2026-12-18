@@ -286,6 +286,20 @@ namespace noctalia::cli {
   inline constexpr std::array kMsgWorkspaceSwitchPositionals{
       Positional{"direction", {}, kMsgWorkspaceSwitchDirectionChoices, true, false, false},
   };
+  inline constexpr std::array kMsgProfileUseFlags{
+      Flag{"--offline", {}, {}, "Apply without Noctalia reload", {}, {}, false, false},
+  };
+  inline constexpr std::array kMsgProfileCreateFlags{
+      Flag{"--from", {}, "<source>", "Source profile to clone", {}, {}, false, false},
+      Flag{"--capture", {}, {}, "Capture sanitized runtime config", {}, {}, false, false},
+  };
+  inline constexpr std::array kMsgProfileNamePositionals{
+      Positional{"name", {}, {}, true, false, false},
+  };
+  inline constexpr std::array kMsgProfileRenamePositionals{
+      Positional{"old", {}, {}, true, false, false},
+      Positional{"new", {}, {}, true, false, false},
+  };
   inline constexpr std::array<std::string_view, 4> kMsgScreenshotFormatChoices{"png", "jpeg", "webp", "jxl"};
   inline constexpr std::array kMsgScreenshotFlags{
       Flag{"--save-to-file", {}, {}, "Set save_to_file = true for this call", {}, {}, false, false},
@@ -713,6 +727,23 @@ namespace noctalia::cli {
         kMsgPluginsSubcommands,
         false
     };
+    inline constexpr Command profileList{"profile-list", "List profiles", {}, {}, {}, {}, {}, false};
+    inline constexpr Command profileCurrent{"profile-current", "Print the active profile name", {}, {}, {}, {}, {}, false};
+    inline constexpr Command profileUse{
+        "profile-use", "Switch the active profile", {}, {}, kMsgProfileUseFlags, kMsgProfileNamePositionals, {}, false
+    };
+    inline constexpr Command profileRollback{
+        "profile-rollback", "Switch back to last-profile", {}, {}, kMsgProfileUseFlags, {}, {}, false
+    };
+    inline constexpr Command profileCreate{
+        "profile-create", "Create a profile", {}, {}, kMsgProfileCreateFlags, kMsgProfileNamePositionals, {}, false
+    };
+    inline constexpr Command profileRename{
+        "profile-rename", "Rename a profile", {}, {}, {}, kMsgProfileRenamePositionals, {}, false
+    };
+    inline constexpr Command profileDelete{
+        "profile-delete", "Delete a profile", {}, {}, {}, kMsgProfileNamePositionals, {}, false
+    };
     inline constexpr Command powerCycle{
         "power-cycle",
         "Step through UPower's ordered profile list, forward by default (wraps)",
@@ -1021,6 +1052,13 @@ namespace noctalia::cli {
       msg::plugin,
       msg::plugins,
       msg::powerCycle,
+      msg::profileList,
+      msg::profileCurrent,
+      msg::profileUse,
+      msg::profileRollback,
+      msg::profileCreate,
+      msg::profileRename,
+      msg::profileDelete,
       msg::powerSet,
       msg::screenshotAnnotate,
       msg::screenshotFullscreen,

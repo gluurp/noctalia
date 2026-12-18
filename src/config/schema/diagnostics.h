@@ -16,6 +16,8 @@ namespace noctalia::config::schema {
     std::string file;
     std::uint32_t line = 0;
     std::uint32_t column = 0;
+    // Config layer that defined the value: system/machine/profile/override.
+    std::string layer;
 
     bool operator==(const SourceOrigin&) const = default;
 

@@ -539,11 +539,10 @@ namespace {
     toml::table sidecar; // migrated settings.toml overlay already merged into `merged`
   };
 
-  std::optional<MergedUserConfigSources> mergeUserConfigSources(
-      std::string_view configDir, std::span<const std::string> systemConfigDirs, std::string_view settingsPath,
-      std::string* error
+  std::optional<MergedUserConfigSources> mergeUserConfigSourcesFromStack(
+      const noctalia::config::ConfigLayerStack& stack, std::string_view settingsPath, std::string* error
   ) {
-    auto mergeResult = noctalia::config::mergeConfigWithIncludes(configDir, systemConfigDirs);
+    auto mergeResult = noctalia::config::mergeConfigLayers(stack);
     toml::table merged = std::move(mergeResult.merged);
     if (!mergeResult.firstError.empty()) {
       const std::string located = mergeResult.firstErrorOrigin.prefixed(mergeResult.firstError);
@@ -594,6 +593,28 @@ namespace {
     return MergedUserConfigSources{.merged = std::move(merged), .sidecar = std::move(sidecar)};
   }
 
+  std::optional<MergedUserConfigSources> mergeUserConfigSources(
+      std::string_view configDir, std::span<const std::string> systemConfigDirs, std::string_view settingsPath,
+      std::string* error
+  ) {
+    noctalia::config::ConfigLayerStack stack;
+    for (auto it = systemConfigDirs.rbegin(); it != systemConfigDirs.rend(); ++it) {
+      noctalia::config::ConfigLayer layer;
+      layer.dir = std::filesystem::path(*it);
+      layer.kind = noctalia::config::ConfigLayerKind::System;
+      layer.label = "system";
+      stack.layers.push_back(std::move(layer));
+    }
+    if (!configDir.empty()) {
+      noctalia::config::ConfigLayer layer;
+      layer.dir = std::filesystem::path(std::string(configDir));
+      layer.kind = noctalia::config::ConfigLayerKind::Machine;
+      layer.label = "machine";
+      stack.layers.push_back(std::move(layer));
+    }
+    return mergeUserConfigSourcesFromStack(stack, settingsPath, error);
+  }
+
 } // namespace
 
 // ── Lifecycle ────────────────────────────────────────────────────────────────
@@ -613,22 +634,59 @@ ConfigService::WallpaperBatch::~WallpaperBatch() {
 }
 
 ConfigService::ConfigService() {
-  m_configDir = FileUtils::configDir();
+  m_paths = noctalia::config::ConfigPaths::resolve();
+  m_configDir = m_paths.configDir.string();
 
-  // Resolve settings.toml path; create the state dir eagerly so writes don't
-  // race with directory creation later.
-  if (auto dir = FileUtils::stateDir(); !dir.empty()) {
+  // Create the state dir eagerly so writes don't race with directory creation
+  // later, then run the conservative first-run profile migration (which only
+  // copies legacy state/settings.toml and seeds missing default files).
+  if (!m_paths.stateDir.empty()) {
     std::error_code ec;
-    std::filesystem::create_directories(dir, ec);
-    m_overridesPath = dir + "/settings.toml";
-    m_stateStore.setPath(dir + "/state.toml");
-    m_setupMarkerPath = dir + "/.setup-complete";
+    std::filesystem::create_directories(m_paths.stateDir, ec);
+    m_stateStore.setPath((m_paths.stateDir / "state.toml").string());
+    m_setupMarkerPath = (m_paths.stateDir / ".setup-complete").string();
+  }
+  noctalia::config::migrateLegacyProfileState(m_paths);
+  if (!m_paths.configDir.empty()) {
+    m_overridesPath = m_paths.overridesPath().string();
   }
 
   loadOverridesFromFile();
   m_stateStore.load();
   loadAll();
   setupWatch();
+}
+
+void ConfigService::flushOverrides() {
+  if (m_overridesPath.empty()) {
+    return;
+  }
+  if (formatToml(m_overridesTable) != formatToml(m_persistedOverridesTable)) {
+    if (!writeOverridesToFile()) {
+      kLog.warn("failed to flush overrides to {}: {}", m_overridesPath, m_lastMutationError);
+    }
+  }
+}
+
+void ConfigService::rebindPathsForProfile() {
+  m_watchReloadTimer.stop();
+  m_pendingConfigReload = false;
+  m_pendingOverridesReload = false;
+
+  // Reload the layout and active-profile pointer from disk (no env re-read).
+  m_paths = noctalia::config::ConfigPaths::resolveFor(m_paths.configDir.string(), m_paths.stateDir.string());
+  m_configDir = m_paths.configDir.string();
+  if (!m_paths.stateDir.empty()) {
+    m_stateStore.setPath((m_paths.stateDir / "state.toml").string());
+    m_setupMarkerPath = (m_paths.stateDir / ".setup-complete").string();
+  }
+  m_overridesPath = m_paths.configDir.empty() ? std::string{} : m_paths.overridesPath().string();
+
+  // Clear the in-memory override table and re-read the active profile's file.
+  loadOverridesFromFile();
+  loadAll();
+  setupWatch();
+  fireReloadCallbacks();
 }
 
 // ── Public interface ─────────────────────────────────────────────────────────
@@ -886,7 +944,7 @@ std::string ConfigService::buildSupportReport() const {
 }
 
 std::string ConfigService::buildMergedUserConfig(noctalia::config::CredentialExportMode credentials) const {
-  return buildMergedUserConfigFromSources(m_configDir, m_overridesPath, nullptr, credentials);
+  return buildMergedUserConfigFromPaths(m_paths, nullptr, credentials);
 }
 
 std::string ConfigService::buildEffectiveConfig(noctalia::config::CredentialExportMode credentials) const {
@@ -951,6 +1009,63 @@ std::string ConfigService::buildEffectiveConfigFromSources(
   return formatToml(effective) + "\n";
 }
 
+std::string ConfigService::buildMergedUserConfigFromPaths(
+    const noctalia::config::ConfigPaths& paths, std::string* error, noctalia::config::CredentialExportMode credentials
+) {
+  const auto systemDirs = noctalia::config::systemConfigDirs();
+  const auto stack = paths.layerStack(systemDirs);
+  const std::string settingsPath = paths.overridesPath().string();
+  const auto sources = mergeUserConfigSourcesFromStack(stack, settingsPath, error);
+  if (!sources.has_value()) {
+    return {};
+  }
+  toml::table normalized = sources->merged;
+  normalized.erase(noctalia::config::kConfigVersionKey);
+  noctalia::config::LegacyConfigIssues issues;
+  noctalia::config::normalizeLegacyConfig(normalized, issues, &sources->sidecar);
+  noctalia::config::applyCredentialExportMode(normalized, credentials);
+  return formatToml(normalized) + "\n";
+}
+
+std::string ConfigService::buildEffectiveConfigFromPaths(
+    const noctalia::config::ConfigPaths& paths, std::string* error, noctalia::config::CredentialExportMode credentials
+) {
+  const auto systemDirs = noctalia::config::systemConfigDirs();
+  const auto stack = paths.layerStack(systemDirs);
+  const std::string settingsPath = paths.overridesPath().string();
+  const auto sources = mergeUserConfigSourcesFromStack(stack, settingsPath, error);
+  if (!sources.has_value()) {
+    return {};
+  }
+
+  toml::table normalized = sources->merged;
+  normalized.erase(noctalia::config::kConfigVersionKey);
+  noctalia::config::LegacyConfigIssues issues;
+  noctalia::config::normalizeLegacyConfig(normalized, issues, &sources->sidecar);
+
+  Config config;
+  noctalia::config::seedBuiltinWidgets(config);
+  if (normalized.empty()) {
+    config = makeDefaultConfig();
+  } else {
+    try {
+      parseConfigTable(normalized, config, false, false);
+    } catch (const std::exception& e) {
+      if (error != nullptr) {
+        *error = e.what();
+      }
+      return {};
+    }
+  }
+
+  if (error != nullptr) {
+    error->clear();
+  }
+  toml::table effective = config_export::serialize(config);
+  noctalia::config::applyCredentialExportMode(effective, credentials);
+  return formatToml(effective) + "\n";
+}
+
 Config ConfigService::makeDefaultConfig() {
   Config config;
   noctalia::config::seedBuiltinWidgets(config);
@@ -973,7 +1088,10 @@ void ConfigService::checkReload() {
   m_inotify.drain([this, &configChanged, &overridesChanged](const inotify_event* event) {
     if (event->len > 0) {
       const std::string_view name{event->name};
-      if (event->wd == m_configWatchWd && name.ends_with(".toml")) {
+      if ((event->wd == m_configWatchWd || event->wd == m_profileWatchWd) && name.ends_with(".toml")) {
+        configChanged = true;
+      }
+      if (event->wd == m_profileRootWatchWd) {
         configChanged = true;
       }
 
@@ -1274,6 +1392,33 @@ void ConfigService::setupWatch() {
     return;
   }
 
+  // Tear down any previous watches (rebind switches the active profile dir).
+  if (m_configWatchWd >= 0) {
+    m_inotify.unwatch(m_configWatchWd);
+    m_configWatchWd = -1;
+  }
+  if (m_profileWatchWd >= 0) {
+    m_inotify.unwatch(m_profileWatchWd);
+    m_profileWatchWd = -1;
+  }
+  if (m_profileRootWatchWd >= 0) {
+    m_inotify.unwatch(m_profileRootWatchWd);
+    m_profileRootWatchWd = -1;
+  }
+  if (m_overridesWatchWd >= 0) {
+    m_inotify.unwatch(m_overridesWatchWd);
+    m_overridesWatchWd = -1;
+  }
+  for (const auto& [wd, watches] : m_symlinkDirWds) {
+    m_inotify.unwatch(wd);
+  }
+  m_symlinkDirWds.clear();
+  for (const auto& [dir, wd] : m_includeDirWatches) {
+    m_inotify.unwatch(wd);
+  }
+  m_includeDirWatches.clear();
+  m_includeDirWds.clear();
+
   std::error_code ec;
   std::filesystem::create_directories(m_configDir, ec);
 
@@ -1285,6 +1430,23 @@ void ConfigService::setupWatch() {
   m_configWatchWd = watchId.value();
 
   kLog.debug("watching {} for changes", m_configDir);
+
+  // Active profile layer: watch the profile's own config dir, and its parent
+  // when the profile dir is not present yet so creation triggers a reload.
+  const auto profileDir = m_paths.profileDir(m_paths.activeProfile);
+  if (!profileDir.empty() && std::filesystem::is_directory(profileDir, ec) && !ec) {
+    if (const auto wd = m_inotify.watch(profileDir.c_str(), inotifyMask); wd.has_value()) {
+      m_profileWatchWd = wd.value();
+      kLog.debug("watching profile dir {} for changes", profileDir.string());
+    }
+  }
+  const auto profileRoot = m_paths.profileRoot;
+  if (!profileRoot.empty() && std::filesystem::is_directory(profileRoot, ec) && !ec) {
+    if (const auto wd = m_inotify.watch(profileRoot.c_str(), inotifyMask); wd.has_value()) {
+      m_profileRootWatchWd = wd.value();
+      kLog.debug("watching profile root {} for changes", profileRoot.string());
+    }
+  }
 
   // For any *.toml entries that are symlinks, also watch the real target's parent
   // directory so that edits to the target file (e.g. via dotfile management) trigger
@@ -1314,9 +1476,15 @@ void ConfigService::setupWatch() {
     }
   }
 
-  // Also watch the state dir for settings.toml edits (external writes).
+  // Also watch the active profile overrides dir for settings.toml edits
+  // (external writes or atomic replace). Ensure the per-profile dir exists 0700.
   if (!m_overridesPath.empty()) {
-    const auto overridesDir = std::filesystem::path(m_overridesPath).parent_path().string();
+    const auto overridesDirPath = m_paths.overrideDirFor(m_paths.activeProfile);
+    std::string dirError;
+    if (!noctalia::config::ensurePrivateDir(overridesDirPath, &dirError)) {
+      kLog.warn("failed to prepare override dir {}: {}", overridesDirPath.string(), dirError);
+    }
+    const auto overridesDir = overridesDirPath.string();
     const auto wd = m_inotify.watch(overridesDir.c_str(), inotifyMask);
     if (!wd.has_value()) {
       kLog.warn("inotify_add_watch failed for {}, overrides reload disabled", overridesDir);
@@ -1371,6 +1539,12 @@ void ConfigService::refreshIncludeWatches() {
   if (!m_configDir.empty()) {
     desired.erase(canonical(std::filesystem::path(m_configDir)));
   }
+  if (!m_paths.profileDir(m_paths.activeProfile).empty()) {
+    desired.erase(canonical(m_paths.profileDir(m_paths.activeProfile)));
+  }
+  if (!m_paths.profileRoot.empty()) {
+    desired.erase(canonical(m_paths.profileRoot));
+  }
   if (!m_overridesPath.empty()) {
     desired.erase(canonical(std::filesystem::path(m_overridesPath).parent_path()));
   }
@@ -1398,7 +1572,8 @@ void ConfigService::refreshIncludeWatches() {
     // inotify_add_watch is idempotent per inode: if this dir is already watched by
     // the config/overrides/symlink-target watches, the existing wd comes back. Do
     // not record it (and never remove it) — its original owner manages its lifetime.
-    if (wd == m_configWatchWd || wd == m_overridesWatchWd || m_symlinkDirWds.contains(*wd)) {
+    if (wd == m_configWatchWd || wd == m_profileWatchWd || wd == m_profileRootWatchWd
+        || wd == m_overridesWatchWd || m_symlinkDirWds.contains(*wd)) {
       continue;
     }
     m_includeDirWatches.emplace(dir, *wd);
@@ -1605,8 +1780,9 @@ void ConfigService::loadAll() {
   Config nextConfig;
   noctalia::config::seedBuiltinWidgets(nextConfig);
 
-  auto mergeResult =
-      noctalia::config::mergeConfigWithIncludes(m_configDir, noctalia::config::systemConfigDirs(), m_overridesPath);
+  const auto systemDirs = noctalia::config::systemConfigDirs();
+  const auto layerStack = m_paths.layerStack(systemDirs);
+  auto mergeResult = noctalia::config::mergeConfigLayers(layerStack, m_overridesPath);
   toml::table merged = std::move(mergeResult.merged);
   std::string firstError = std::move(mergeResult.firstError);
   const noctalia::config::schema::SourceOrigin firstErrorOrigin = std::move(mergeResult.firstErrorOrigin);

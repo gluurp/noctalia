@@ -22,7 +22,7 @@ namespace noctalia::config {
   public:
     // Indexes every key in `tbl`, recursively. Nodes without a source region
     // (synthesized in memory rather than parsed) are skipped.
-    void record(const std::filesystem::path& file, const toml::table& tbl);
+    void record(const std::filesystem::path& file, const toml::table& tbl, std::string_view layer = {});
 
     // Origin of `path`, or of its nearest recorded ancestor when the exact path
     // is not indexed (a value inside an array resolves to the array itself).
@@ -40,7 +40,9 @@ namespace noctalia::config {
 
     // Indexes `node` under the dotted `path`, then recurses into its children.
     // `path` is reused as a scratch buffer and restored on return.
-    void recordInto(std::string& path, const toml::node& node, const std::string& file);
+    void recordInto(
+        std::string& path, const toml::node& node, const std::string& file, std::string_view layer
+    );
 
     std::unordered_map<std::string, schema::SourceOrigin, PathHash, std::equal_to<>> m_entries;
   };

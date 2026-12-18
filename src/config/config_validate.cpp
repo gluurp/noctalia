@@ -49,10 +49,10 @@ namespace noctalia::config {
     // merging continues with what parsed. `originsOut` collects each key's source
     // position in the same precedence order.
     toml::table mergeSources(
-        std::string_view configDir, std::span<const std::string> systemConfigDirs, std::string_view settingsTomlPath,
-        schema::Diagnostics& diag, std::vector<std::filesystem::path>& loadedFilesOut, ConfigOriginIndex& originsOut
+        const ConfigLayerStack& stack, std::string_view settingsTomlPath, schema::Diagnostics& diag,
+        std::vector<std::filesystem::path>& loadedFilesOut, ConfigOriginIndex& originsOut
     ) {
-      auto mergeResult = mergeConfigWithIncludes(configDir, systemConfigDirs);
+      auto mergeResult = mergeConfigLayers(stack);
       toml::table merged = std::move(mergeResult.merged);
       loadedFilesOut = std::move(mergeResult.loadedFiles);
       originsOut = std::move(mergeResult.origins);
@@ -918,13 +918,11 @@ namespace noctalia::config {
 
   } // namespace
 
-  schema::Diagnostics validateConfigSources(
-      std::string_view configDir, const std::span<const std::string> systemConfigDirs, std::string_view settingsTomlPath
-  ) {
+  schema::Diagnostics validateConfigSources(const ConfigLayerStack& stack, std::string_view overridesPath) {
     schema::Diagnostics diag;
     std::vector<std::filesystem::path> loadedFiles;
     ConfigOriginIndex origins;
-    const toml::table merged = mergeSources(configDir, systemConfigDirs, settingsTomlPath, diag, loadedFiles, origins);
+    const toml::table merged = mergeSources(stack, overridesPath, diag, loadedFiles, origins);
     // [include] is stripped from the merged table, so validate each loaded file's
     // raw [include] shape directly (covers root and subdirectory includes).
     for (const auto& file : loadedFiles) {
@@ -938,6 +936,27 @@ namespace noctalia::config {
     appendMergedConfigDiagnostics(merged, diag);
     origins.annotate(diag);
     return diag;
+  }
+
+  schema::Diagnostics validateConfigSources(
+      std::string_view configDir, const std::span<const std::string> systemConfigDirs, std::string_view settingsTomlPath
+  ) {
+    ConfigLayerStack stack;
+    for (auto it = systemConfigDirs.rbegin(); it != systemConfigDirs.rend(); ++it) {
+      ConfigLayer layer;
+      layer.dir = std::filesystem::path(*it);
+      layer.kind = ConfigLayerKind::System;
+      layer.label = "system";
+      stack.layers.push_back(std::move(layer));
+    }
+    if (!configDir.empty()) {
+      ConfigLayer layer;
+      layer.dir = std::filesystem::path(std::string(configDir));
+      layer.kind = ConfigLayerKind::Machine;
+      layer.label = "machine";
+      stack.layers.push_back(std::move(layer));
+    }
+    return validateConfigSources(stack, settingsTomlPath);
   }
 
   schema::Diagnostics validateConfigFile(std::string_view path) {

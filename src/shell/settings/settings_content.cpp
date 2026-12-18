@@ -1411,9 +1411,9 @@ namespace settings {
       }
     }
 
-    // The Plugins section has no registry entries — it renders fully custom
-    // content (addSettingsPlugins), so suppress the "no settings found" state.
-    if (visibleEntries == 0 && ctx.selectedSection != "plugins") {
+    // Custom-content sections (Plugins, Profiles) have no registry entries and
+    // render their own page, so suppress the "no settings found" state.
+    if (visibleEntries == 0 && !settingsSectionHasCustomContent(ctx.selectedSection)) {
       auto emptyState = ui::column(
           {.align = FlexAlign::Center,
            .justify = FlexJustify::Center,

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/deferred_call_poll_source.h"
+#include "app/profile_service.h"
 #include "app/timer_poll_source.h"
 #include "calendar/calendar_poll_source.h"
 #include "calendar/calendar_reminder_monitor.h"
@@ -267,6 +268,7 @@ private:
   TextInputService m_textInputService;
   VirtualKeyboardService m_virtualKeyboardService;
   ConfigService m_configService;
+  noctalia::profiles::ProfileService m_profileService{&m_configService};
   HttpClient m_httpClient;
   FileWatcher m_fileWatcher;
   noctalia::theme::CommunityPaletteService m_communityPaletteService{m_httpClient};

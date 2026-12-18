@@ -595,6 +595,88 @@ void Application::initIpc() {
     return "ok\n";
   });
   m_configService.registerIpc(m_ipcService);
+  {
+    const auto resultText = [](const noctalia::profiles::ProfileResult& result) {
+      if (!result.ok) {
+        return "error: " + result.error + "\n";
+      }
+      return "ok" + (result.message.empty() ? std::string{} : " (" + result.message + ")") + "\n";
+    };
+    m_ipcService.bind(
+        noctalia::cli::msg::profileList,
+        [this](const std::string&) -> std::string {
+          return noctalia::profiles::ProfileService::formatList(m_profileService.list());
+        },
+        IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
+    );
+    m_ipcService.bind(
+        noctalia::cli::msg::profileCurrent,
+        [this](const std::string&) -> std::string { return m_profileService.current() + "\n"; },
+        IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
+    );
+    m_ipcService.bind(
+        noctalia::cli::msg::profileUse,
+        [this, resultText](const std::string& args) -> std::string {
+          const auto parts = noctalia::ipc::splitWords(args);
+          if (parts.empty()) {
+            return "error: profile-use requires <name>\n";
+          }
+          const bool offline = std::ranges::find(parts, "--offline") != parts.end();
+          return resultText(m_profileService.use(parts[0], offline));
+        },
+        IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
+    );
+    m_ipcService.bind(
+        noctalia::cli::msg::profileRollback,
+        [this, resultText](const std::string& args) -> std::string {
+          const bool offline = args.find("--offline") != std::string::npos;
+          return resultText(m_profileService.rollback(offline));
+        },
+        IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
+    );
+    m_ipcService.bind(
+        noctalia::cli::msg::profileCreate,
+        [this, resultText](const std::string& args) -> std::string {
+          const auto parts = noctalia::ipc::splitWords(args);
+          if (parts.empty()) {
+            return "error: profile-create requires <name>\n";
+          }
+          std::string from;
+          bool capture = false;
+          for (std::size_t i = 1; i < parts.size(); ++i) {
+            if (parts[i] == "--from" && i + 1 < parts.size()) {
+              from = parts[++i];
+            } else if (parts[i] == "--capture") {
+              capture = true;
+            }
+          }
+          return resultText(m_profileService.create(parts[0], from, capture));
+        },
+        IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
+    );
+    m_ipcService.bind(
+        noctalia::cli::msg::profileRename,
+        [this, resultText](const std::string& args) -> std::string {
+          const auto parts = noctalia::ipc::splitWords(args);
+          if (parts.size() != 2) {
+            return "error: profile-rename requires <old> <new>\n";
+          }
+          return resultText(m_profileService.rename(parts[0], parts[1]));
+        },
+        IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
+    );
+    m_ipcService.bind(
+        noctalia::cli::msg::profileDelete,
+        [this, resultText](const std::string& args) -> std::string {
+          const auto parts = noctalia::ipc::splitWords(args);
+          if (parts.size() != 1) {
+            return "error: profile-delete requires <name>\n";
+          }
+          return resultText(m_profileService.remove(parts[0]));
+        },
+        IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
+    );
+  }
   scripting::PluginIpcRouter::instance().setPlatform(&m_compositorPlatform);
   m_ipcService.bind(noctalia::cli::msg::plugin, [](const std::string& args) -> std::string {
     return scripting::PluginIpcRouter::instance().dispatch(args);

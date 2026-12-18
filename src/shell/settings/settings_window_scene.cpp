@@ -24,6 +24,7 @@
 #include "shell/settings/settings_content.h"
 #include "shell/settings/settings_content_common.h"
 #include "shell/settings/settings_content_plugins.h"
+#include "shell/settings/settings_content_profiles.h"
 #include "shell/settings/settings_sidebar.h"
 #include "shell/settings/settings_window.h"
 #include "shell/tooltip/tooltip_manager.h"
@@ -1211,6 +1212,82 @@ void SettingsWindow::rebuildSettingsContent() {
                   m_pendingDeletePluginId.clear();
                   requestSceneRebuild();
                 },
+        }
+    );
+  }
+
+  if (m_selectedSection == "profiles" && m_profileService != nullptr) {
+    auto profiles = m_profileService->list();
+    std::string rollbackTarget;
+    for (const auto& p : profiles) {
+      if (p.lastUsed && !p.active) {
+        rollbackTarget = p.name;
+      }
+    }
+    settings::addSettingsProfiles(
+        *m_contentContainer,
+        settings::SettingsProfilesContext{
+            .scale = scale,
+            .selectedSection = m_selectedSection,
+            .searchActive = !m_searchQuery.empty(),
+            .profiles = std::move(profiles),
+            .activeProfile = m_profileService->current(),
+            .statusMessage = m_profileStatusMessage,
+            .statusError = m_profileStatusError,
+            .switching = m_profileSwitching,
+            .switchingTo = m_profileSwitchingTo,
+            .rollbackTarget = rollbackTarget,
+            .creating = m_profileCreating,
+            .createCapture = m_profileCreateCapture,
+            .renamingName = m_profileRenamingName,
+            .pendingDelete = m_profilePendingDelete,
+            .pageTitleRow = m_pageTitleRow,
+            .applyProfile = [this](const std::string& name) { applyProfile(name); },
+            .createProfile = [this](const std::string& name) { createProfile(name); },
+            .renameProfile =
+                [this](const std::string& oldName, const std::string& newName) { renameProfile(oldName, newName); },
+            .deleteProfile = [this](const std::string& name) { deleteProfile(name); },
+            .rollbackProfile = [this] { rollbackProfile(); },
+            .beginCreate =
+                [this] {
+                  m_profileCreating = true;
+                  m_profilePendingDelete.clear();
+                  requestSceneRebuild();
+                },
+            .cancelCreate =
+                [this] {
+                  m_profileCreating = false;
+                  m_profileCreateCapture = false;
+                  requestSceneRebuild();
+                },
+            .setCreateCapture =
+                [this](bool on) {
+                  m_profileCreateCapture = on;
+                  requestSceneRebuild();
+                },
+            .beginRename =
+                [this](const std::string& name) {
+                  m_profileRenamingName = name;
+                  m_profilePendingDelete.clear();
+                  requestSceneRebuild();
+                },
+            .cancelRename =
+                [this] {
+                  m_profileRenamingName.clear();
+                  requestSceneRebuild();
+                },
+            .requestDelete =
+                [this](const std::string& name) {
+                  m_profilePendingDelete = name;
+                  m_profileRenamingName.clear();
+                  requestSceneRebuild();
+                },
+            .cancelDelete =
+                [this] {
+                  m_profilePendingDelete.clear();
+                  requestSceneRebuild();
+                },
+            .requestRebuild = [this] { requestSceneRebuild(); },
         }
     );
   }

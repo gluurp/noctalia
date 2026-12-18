@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config/config_origins.h"
+#include "config/config_paths.h"
 #include "config/schema/diagnostics.h"
 #include "config/toml.h"
 
@@ -47,6 +48,11 @@ namespace noctalia::config {
   // responsible for overlaying settings.toml afterwards (it is never include-expanded).
   // `skipFile` (optional) is never loaded from the user dir: the caller overlays it itself, e.g. settings.toml when
   // it is symlinked into the config dir, so GUI-written state is not mistaken for hand-written config.
+  // Merges an explicit lowest-to-highest layer stack. Each layer has its own
+  // root set, [include].autoload scope and include dedupe set; versioned layers
+  // confine includes to their canonical includeRoot and exclude excludedFile.
+  MergeResult mergeConfigLayers(const ConfigLayerStack& stack, std::string_view skipFile = {});
+
   MergeResult mergeConfigWithIncludes(
       std::string_view configDir, std::span<const std::string> systemConfigDirs, std::string_view skipFile = {}
   );

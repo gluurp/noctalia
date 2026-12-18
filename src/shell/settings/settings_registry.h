@@ -50,6 +50,7 @@ namespace settings {
     Umbriel,
     Bar,
     Plugins,
+    Profiles,
   };
 
   struct SettingsSectionDescriptor {
@@ -59,6 +60,8 @@ namespace settings {
     bool sidebar = true;
     // Show in the sidebar even with no registry entries (fully custom-content section).
     bool alwaysShow = false;
+    // Section renders its own page instead of registry rows (e.g. Plugins, Profiles).
+    bool custom = false;
   };
 
   struct ToggleSetting {
@@ -365,6 +368,7 @@ namespace settings {
   std::string settingsSectionLabelKey(SettingsSection section);
   std::string_view sectionGlyph(SettingsSection section);
   std::optional<SettingsSection> settingsSectionFromId(std::string_view id);
+  bool settingsSectionHasCustomContent(std::string_view id);
 
   // Returns a permutation of [0, count) that coalesces items sharing a group key so a group renders
   // exactly once, regardless of the order items were declared in. The first-appearance order of group

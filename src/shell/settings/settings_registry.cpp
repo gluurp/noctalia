@@ -21,7 +21,7 @@
 namespace settings {
   namespace {
 
-    constexpr std::array<SettingsSectionDescriptor, 25> kSettingsSections{{
+    const auto kSettingsSections = std::to_array<SettingsSectionDescriptor>({
         {SettingsSection::Appearance, "appearance", "adjustments-horizontal"},
         {SettingsSection::Wallpaper, "wallpaper", "paint"},
         {SettingsSection::Templates, "templates", "color-swatch"},
@@ -46,8 +46,9 @@ namespace settings {
         {SettingsSection::Niri, "niri", "niri"},
         {SettingsSection::Umbriel, "umbriel", "umbriel"},
         {SettingsSection::Bar, "bar", "crop-3-2", false},
-        {SettingsSection::Plugins, "plugins", "puzzle", true, true},
-    }};
+        {SettingsSection::Plugins, "plugins", "puzzle", true, true, true},
+        {SettingsSection::Profiles, "profiles", "user", true, true, true},
+    });
 
     const SettingsSectionDescriptor& descriptorFor(SettingsSection section) {
       const auto* it = std::ranges::find(kSettingsSections, section, &SettingsSectionDescriptor::section);
@@ -173,6 +174,11 @@ namespace settings {
       return std::nullopt;
     }
     return it->section;
+  }
+
+  bool settingsSectionHasCustomContent(std::string_view id) {
+    const auto* it = std::ranges::find(kSettingsSections, id, &SettingsSectionDescriptor::id);
+    return it != kSettingsSections.end() && it->custom;
   }
 
   std::vector<SettingEntry> buildSettingsRegistry(

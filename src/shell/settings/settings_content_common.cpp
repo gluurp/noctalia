@@ -414,6 +414,7 @@ namespace settings {
     case SettingsSection::Umbriel:
     case SettingsSection::Bar:
     case SettingsSection::Plugins:
+    case SettingsSection::Profiles:
       return false;
     }
     return false;
@@ -452,6 +453,7 @@ namespace settings {
     case SettingsSection::Umbriel:
     case SettingsSection::Bar:
     case SettingsSection::Plugins:
+    case SettingsSection::Profiles:
       return {};
     }
     return {};

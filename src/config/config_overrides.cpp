@@ -1499,8 +1499,9 @@ std::optional<Config> ConfigService::configForOverrides(const toml::table& overr
   Config parsed;
   noctalia::config::seedBuiltinWidgets(parsed);
 
-  auto mergeResult =
-      noctalia::config::mergeConfigWithIncludes(m_configDir, noctalia::config::systemConfigDirs(), m_overridesPath);
+  const auto systemDirs = noctalia::config::systemConfigDirs();
+  const auto layerStack = m_paths.layerStack(systemDirs);
+  auto mergeResult = noctalia::config::mergeConfigLayers(layerStack, m_overridesPath);
   toml::table merged = std::move(mergeResult.merged);
   if (!mergeResult.firstError.empty()) {
     kLog.warn(
@@ -1543,8 +1544,9 @@ std::optional<Config> ConfigService::configForOverrides(const toml::table& overr
 }
 
 noctalia::config::schema::Diagnostics ConfigService::diagnosticsForOverrides(const toml::table& overrides) const {
-  auto mergeResult =
-      noctalia::config::mergeConfigWithIncludes(m_configDir, noctalia::config::systemConfigDirs(), m_overridesPath);
+  const auto systemDirs = noctalia::config::systemConfigDirs();
+  const auto layerStack = m_paths.layerStack(systemDirs);
+  auto mergeResult = noctalia::config::mergeConfigLayers(layerStack, m_overridesPath);
   toml::table merged = std::move(mergeResult.merged);
   noctalia::config::ConfigOriginIndex origins = std::move(mergeResult.origins);
   noctalia::config::schema::Diagnostics diagnostics;
@@ -3506,7 +3508,9 @@ void ConfigService::applyWallpaperSelection(
 }
 
 bool ConfigService::writeOverridesToFile(const OverrideDiagnostics& known) {
-  if (m_overridesPath.empty()) {
+  const auto overridesPath = m_overridesPath.empty() ? std::filesystem::path{}
+                                                     : m_paths.overridesPath();
+  if (overridesPath.empty()) {
     m_overridesTable = m_persistedOverridesTable;
     return false;
   }
@@ -3522,7 +3526,11 @@ bool ConfigService::writeOverridesToFile(const OverrideDiagnostics& known) {
     m_overridesTable = m_persistedOverridesTable;
     return false;
   }
-  if (!writeTextFileAtomic(m_overridesPath, out.str())) {
+  std::string writeError;
+  if (!noctalia::config::writeSecureFile(overridesPath, out.str(), 0600, &writeError)) {
+    if (!writeError.empty()) {
+      kLog.warn("failed to write {}: {}", overridesPath.string(), writeError);
+    }
     m_overridesTable = m_persistedOverridesTable;
     return false;
   }

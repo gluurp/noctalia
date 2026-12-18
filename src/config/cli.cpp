@@ -279,7 +279,8 @@ namespace noctalia::config {
         }
         if (stateExists && state != nullptr) {
           const auto content = (*state)["content"].value<std::string>().value_or("");
-          if (auto written = writeTextFile(stateDir / "settings.toml", content); !written) {
+          const auto paths = ConfigPaths::resolveFor(configDir.string(), stateDir.string());
+          if (auto written = writeTextFile(paths.overridesPath(), content); !written) {
             std::println(stderr, "error: {}", written.error());
             return 1;
           }
@@ -348,12 +349,10 @@ namespace noctalia::config {
       schema::Diagnostics diagnostics;
 
       if (pathArg.empty()) {
-        const std::string configDir = FileUtils::configDir();
-        std::string settingsPath;
-        if (const std::string stateDir = FileUtils::stateDir(); !stateDir.empty()) {
-          settingsPath = stateDir + "/settings.toml";
-        }
-        diagnostics = validateConfigSources(configDir, systemConfigDirs(), settingsPath);
+        const auto paths = ConfigPaths::resolve();
+        const auto systemDirs = systemConfigDirs();
+        const auto stack = paths.layerStack(systemDirs);
+        diagnostics = validateConfigSources(stack, paths.overridesPath().string());
       } else {
         std::error_code ec;
         const std::filesystem::path inputPath(pathArg);
@@ -426,18 +425,14 @@ namespace noctalia::config {
         return 1;
       }
 
-      const std::string configDir = FileUtils::configDir();
-      std::string settingsPath;
-      if (const std::string stateDir = FileUtils::stateDir(); !stateDir.empty()) {
-        settingsPath = stateDir + "/settings.toml";
-      }
+      const auto paths = ConfigPaths::resolve();
 
       std::string error;
       std::string content;
       if (mode == "merged") {
-        content = ConfigService::buildMergedUserConfigFromSources(configDir, settingsPath, &error, *credentials);
+        content = ConfigService::buildMergedUserConfigFromPaths(paths, &error, *credentials);
       } else if (mode == "full") {
-        content = ConfigService::buildEffectiveConfigFromSources(configDir, settingsPath, &error, *credentials);
+        content = ConfigService::buildEffectiveConfigFromPaths(paths, &error, *credentials);
       } else {
         std::println(stderr, "error: expected merged or full");
         return 1;

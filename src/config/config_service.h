@@ -2,6 +2,7 @@
 
 #include "config/config_credentials.h"
 #include "config/config_migrations.h"
+#include "config/config_paths.h"
 #include "config/config_types.h"
 #include "config/schema/diagnostics.h"
 #include "config/state_store.h"
@@ -93,6 +94,15 @@ public:
   const std::string& lastMutationError() const noexcept { return m_lastMutationError; }
   bool matchesKeybind(KeybindAction action, std::uint32_t sym, std::uint32_t modifiers) const;
   int watchFd() const noexcept { return m_inotify.fd(); }
+  const noctalia::config::ConfigPaths& paths() const noexcept { return m_paths; }
+  // Re-resolves the active-profile pointer and path layout from the bound
+  // config/state dirs, rebinds override + watch paths, re-reads overrides from
+  // disk after clearing the in-memory table, reloads all config layers, and
+  // fires reload callbacks. Intended for ProfileService on profile switch.
+  void rebindPathsForProfile();
+  // Flushes any in-memory override table not yet on disk (mutations already
+  // persist immediately; this is the switch-transaction safety net).
+  void flushOverrides();
   std::string buildSupportReport() const;
   std::string buildMergedUserConfig(noctalia::config::CredentialExportMode credentials) const;
   std::string buildEffectiveConfig(noctalia::config::CredentialExportMode credentials) const;
@@ -102,6 +112,14 @@ public:
   );
   static std::string buildEffectiveConfigFromSources(
       std::string_view configDir, std::string_view settingsPath, std::string* error = nullptr,
+      noctalia::config::CredentialExportMode credentials = noctalia::config::CredentialExportMode::Keep
+  );
+  static std::string buildMergedUserConfigFromPaths(
+      const noctalia::config::ConfigPaths& paths, std::string* error = nullptr,
+      noctalia::config::CredentialExportMode credentials = noctalia::config::CredentialExportMode::Keep
+  );
+  static std::string buildEffectiveConfigFromPaths(
+      const noctalia::config::ConfigPaths& paths, std::string* error = nullptr,
       noctalia::config::CredentialExportMode credentials = noctalia::config::CredentialExportMode::Keep
   );
   bool shouldRunSetupWizard() const;
@@ -318,11 +336,14 @@ private:
 
   std::shared_ptr<const toml::table> m_configTable;
 
+  // Single path source for config, profile and override locations.
+  noctalia::config::ConfigPaths m_paths;
+
   // Hand-authored config directory: all *.toml merged alphabetically.
   std::string m_configDir;
 
-  // App-writable settings file (state dir): lives outside config dir so it
-  // can still be written when the config dir is read-only (e.g. NixOS).
+  // App-writable per-profile overrides file (state dir): lives outside config
+  // dir so it can still be written when the config dir is read-only (e.g. NixOS).
   std::string m_overridesPath;
   // App-owned UI/runtime state. This is not a config layer and is never
   // deep-merged into Config.
@@ -354,9 +375,12 @@ private:
   Timer m_legacyReminderTimer;
   NotificationManager* m_notificationManager = nullptr;
 
-  // Single inotify fd, two watch descriptors (config dir + state dir).
+  // Single inotify fd, watch descriptors for machine config dir, active
+  // profile dir/root, and the per-profile overrides dir.
   Inotify m_inotify;
   int m_configWatchWd = -1;
+  int m_profileWatchWd = -1;
+  int m_profileRootWatchWd = -1;
   int m_overridesWatchWd = -1;
   // Watch events are coalesced into one reload after a short quiet period.
   Timer m_watchReloadTimer;

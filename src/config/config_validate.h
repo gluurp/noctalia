@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config/config_origins.h"
+#include "config/config_paths.h"
 #include "config/schema/diagnostics.h"
 #include "config/toml.h"
 
@@ -24,6 +25,10 @@ namespace noctalia::config {
   schema::Diagnostics validateConfigSources(
       std::string_view configDir, std::span<const std::string> systemConfigDirs, std::string_view settingsTomlPath
   );
+
+  // Same validation using an explicit lowest-to-highest ConfigLayerStack (e.g.
+  // ConfigPaths::layerStack for machine + active profile) and overrides path.
+  schema::Diagnostics validateConfigSources(const ConfigLayerStack& stack, std::string_view overridesPath);
 
   // Validates exactly one TOML file. No config directory is scanned and no
   // settings.toml override layer is read.

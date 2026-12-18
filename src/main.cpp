@@ -1,5 +1,6 @@
 #include "app/application.h"
 #include "app/build_info.h"
+#include "app/profile_cli.h"
 #include "app/shell_library.h"
 #include "app/single_instance_lock.h"
 #include "cli/completions.h"
@@ -314,6 +315,9 @@ int main(int argc, char* argv[]) {
     }
     if (std::strcmp(argv[1], "plugins") == 0) {
       return noctalia::plugins::runCli(argc, argv);
+    }
+    if (std::strcmp(argv[1], "profile") == 0) {
+      return noctalia::profiles::runCli(argc, argv);
     }
   }
 

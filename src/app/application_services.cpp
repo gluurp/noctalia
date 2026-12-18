@@ -536,6 +536,8 @@ void Application::initServices() {
       "storage-key"
   );
   m_secretStore.retryAvailabilityCheck();
+  // Startup reconciliation before normal operation (bounded profile lock).
+  m_profileService.reconcileStartup();
   initStyleThemeAndWayland();
   // initStyleThemeAndWayland() initialized i18n, so the early session bus failure
   // can now be reported with a translated message.

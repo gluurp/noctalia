@@ -19,18 +19,20 @@ namespace noctalia::config {
 
     constexpr Logger kLog("config");
 
-    // Sorted *.toml directly in `dir` (non-recursive). Mirrors the root-scan in
-    // ConfigService so directory includes load in a stable, predictable order.
-    std::vector<std::filesystem::path> sortedTomlInDir(const std::filesystem::path& dir) {
+    std::vector<std::filesystem::path> sortedTomlInDir(const std::filesystem::path& dir, const std::string& excluded) {
       std::vector<std::filesystem::path> files;
       std::error_code ec;
       if (!std::filesystem::is_directory(dir, ec) || ec) {
         return files;
       }
       for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
-        if (entry.is_regular_file() && entry.path().extension() == ".toml") {
-          files.push_back(entry.path());
+        if (!entry.is_regular_file() || entry.path().extension() != ".toml") {
+          continue;
         }
+        if (!excluded.empty() && entry.path().filename() == excluded) {
+          continue;
+        }
+        files.push_back(entry.path());
       }
       std::ranges::sort(files);
       return files;
@@ -42,6 +44,19 @@ namespace noctalia::config {
       return ec ? path.lexically_normal() : key;
     }
 
+    bool isUnderRoot(const std::filesystem::path& root, const std::filesystem::path& candidate) {
+      const auto canonRoot = canonicalKey(root);
+      const auto canonCand = canonicalKey(candidate);
+      auto rIt = canonRoot.begin();
+      auto cIt = canonCand.begin();
+      for (; rIt != canonRoot.end(); ++rIt, ++cIt) {
+        if (cIt == canonCand.end() || *rIt != *cIt) {
+          return false;
+        }
+      }
+      return true;
+    }
+
     struct IncludeEntry {
       std::string value;
       schema::SourceOrigin origin;
@@ -51,6 +66,13 @@ namespace noctalia::config {
       std::vector<IncludeEntry> files;
       bool autoload = true;
       bool hasAutoload = false;
+    };
+
+    struct LayerContext {
+      const ConfigLayer* layer = nullptr;
+      MergeResult* out = nullptr;
+      std::set<std::filesystem::path> visited;
+      std::filesystem::path skipCanonical;
     };
 
     IncludeDirective readInclude(const std::filesystem::path& path, const toml::table& tbl) {
@@ -76,24 +98,16 @@ namespace noctalia::config {
       return directive;
     }
 
-    // Forward declaration: parse `path`, then expand it (mutual recursion with the
-    // include loop below).
-    toml::table
-    loadAndExpand(const std::filesystem::path& path, std::set<std::filesystem::path>& visited, MergeResult& out);
+    toml::table loadAndExpand(const std::filesystem::path& path, LayerContext& ctx);
 
-    // Expands an already-parsed file: merges its includes first, then overlays the
-    // file's own body (minus [include]) so the host file wins. Returns the merged
-    // subtree contributed by this file.
-    toml::table expandFile(
-        const std::filesystem::path& path, const toml::table& parsed, std::set<std::filesystem::path>& visited,
-        MergeResult& out
-    ) {
+    toml::table expandFile(const std::filesystem::path& path, const toml::table& parsed, LayerContext& ctx) {
+      auto& out = *ctx.out;
       const auto key = canonicalKey(path);
-      if (visited.contains(key)) {
+      if (ctx.visited.contains(key)) {
         kLog.warn("config include cycle or duplicate skipped: {}", key.string());
         return toml::table{};
       }
-      visited.insert(key);
+      ctx.visited.insert(key);
       out.loadedFiles.push_back(key);
 
       const std::string includingDir = path.parent_path().string();
@@ -104,14 +118,28 @@ namespace noctalia::config {
         const std::string expanded = FileUtils::expandEnvVars(entry.value);
         const std::filesystem::path target = FileUtils::resolvePath(expanded, includingDir);
 
+        if (ctx.layer != nullptr && ctx.layer->confineIncludes) {
+          if (!isUnderRoot(ctx.layer->includeRoot, target)) {
+            if (out.firstError.empty()) {
+              out.firstError = "include escapes layer root: " + entry.value;
+              out.firstErrorOrigin = entry.origin;
+            }
+            kLog.warn(
+                "config include escapes layer root: {} (from {}, root {})", target.string(), path.string(),
+                ctx.layer->includeRoot.string()
+            );
+            continue;
+          }
+        }
+
         std::error_code ec;
         if (std::filesystem::is_directory(target, ec) && !ec) {
           out.watchedDirs.push_back(canonicalKey(target));
-          for (const auto& child : sortedTomlInDir(target)) {
-            ConfigService::deepMerge(base, loadAndExpand(child, visited, out));
+          for (const auto& child : sortedTomlInDir(target, {})) {
+            ConfigService::deepMerge(base, loadAndExpand(child, ctx));
           }
         } else if (std::filesystem::is_regular_file(target, ec) && !ec) {
-          ConfigService::deepMerge(base, loadAndExpand(target, visited, out));
+          ConfigService::deepMerge(base, loadAndExpand(target, ctx));
         } else {
           if (out.firstError.empty()) {
             out.firstError = std::format("include not found: {}", entry.value);
@@ -121,34 +149,31 @@ namespace noctalia::config {
         }
       }
 
-      // Recorded after the includes so the host file's keys win here too.
-      out.origins.record(path, parsed);
+      const std::string layerLabel = ctx.layer != nullptr ? ctx.layer->label : std::string{};
+      out.origins.record(path, parsed, layerLabel);
 
-      // Host wins: the file's own body overlays the includes it pulled in.
       toml::table body = parsed;
       body.erase("include");
       ConfigService::deepMerge(base, body);
       return base;
     }
 
-    toml::table
-    loadAndExpand(const std::filesystem::path& path, std::set<std::filesystem::path>& visited, MergeResult& out) {
+    toml::table loadAndExpand(const std::filesystem::path& path, LayerContext& ctx) {
       toml::table parsed;
       try {
         parsed = toml::parse_file(path.string());
       } catch (const toml::parse_error& e) {
-        if (out.firstError.empty()) {
-          out.firstError = std::string(e.description());
-          out.firstErrorOrigin = parseErrorOrigin(e, path);
+        if (ctx.out->firstError.empty()) {
+          ctx.out->firstError = std::string(e.description());
+          ctx.out->firstErrorOrigin = parseErrorOrigin(e, path);
         }
         kLog.warn("parse error in {}: {}", path.string(), e.description());
         return toml::table{};
       }
-      return expandFile(path, parsed, visited, out);
+      return expandFile(path, parsed, ctx);
     }
 
-    void mergeRootDir(const std::filesystem::path& dir, std::set<std::filesystem::path>& visited, MergeResult& out) {
-      // Phase A — parse every root file, noting any [include].autoload = false.
+    toml::table mergeLayerDir(const ConfigLayer& layer, const std::filesystem::path& userDir, const std::filesystem::path& skipCanonical, MergeResult& out) {
       struct Root {
         std::filesystem::path path;
         toml::table table;
@@ -156,7 +181,21 @@ namespace noctalia::config {
       };
       std::vector<Root> roots;
       bool anyOptOut = false;
-      for (const auto& path : sortedTomlInDir(dir)) {
+      const std::string excluded = layer.excludedFile.empty() ? std::string{} : layer.excludedFile.string();
+      const auto dir = layer.dir;
+      std::error_code dirEc;
+      if (dir.empty() || !std::filesystem::is_directory(dir, dirEc) || dirEc) {
+        return {};
+      }
+      if (layer.kind == ConfigLayerKind::System && !userDir.empty() && canonicalKey(dir) == userDir) {
+        return {};
+      }
+      out.watchedDirs.push_back(canonicalKey(dir));
+
+      for (const auto& path : sortedTomlInDir(dir, excluded)) {
+        if (!skipCanonical.empty() && canonicalKey(path) == skipCanonical) {
+          continue;
+        }
         toml::table tbl;
         try {
           tbl = toml::parse_file(path.string());
@@ -174,14 +213,18 @@ namespace noctalia::config {
         roots.push_back(Root{.path = path, .table = std::move(tbl), .optOut = optOut});
       }
 
-      // Phase B — merge the load set. When any root opts out, only the opting-out
-      // roots (and their recursive includes) are loaded; other roots are skipped.
+      LayerContext ctx;
+      ctx.layer = &layer;
+      ctx.out = &out;
+      ctx.skipCanonical = skipCanonical;
+      toml::table merged;
       for (const auto& root : roots) {
         if (anyOptOut && !root.optOut) {
           continue;
         }
-        ConfigService::deepMerge(out.merged, expandFile(root.path, root.table, visited, out));
+        ConfigService::deepMerge(merged, expandFile(root.path, root.table, ctx));
       }
+      return merged;
     }
 
   } // namespace
@@ -191,8 +234,6 @@ namespace noctalia::config {
     const std::string_view searchPath = (raw != nullptr && raw[0] != '\0') ? std::string_view(raw) : "/etc/xdg";
     const std::string& appName = applicationIdentity().name;
 
-    // Canonical and deduplicated: a repeated entry keeps its first, most important position, so it
-    // neither reorders precedence nor trips the duplicate-include skip in the merge.
     std::vector<std::string> dirs;
     for (const auto base : searchPath | std::views::split(':')) {
       const std::string_view baseDir(base.begin(), base.end());
@@ -207,30 +248,42 @@ namespace noctalia::config {
     return dirs;
   }
 
+  MergeResult mergeConfigLayers(const ConfigLayerStack& stack, std::string_view skipFile) {
+    MergeResult out;
+    const std::filesystem::path skipCanonical =
+        skipFile.empty() ? std::filesystem::path{} : canonicalKey(std::filesystem::path(std::string(skipFile)));
+    std::filesystem::path userDir;
+    for (const auto& layer : stack.layers) {
+      if (layer.kind == ConfigLayerKind::Machine && !layer.dir.empty()) {
+        userDir = canonicalKey(layer.dir);
+      }
+    }
+    for (const auto& layer : stack.layers) {
+      toml::table merged = mergeLayerDir(layer, userDir, skipCanonical, out);
+      ConfigService::deepMerge(out.merged, merged);
+    }
+    return out;
+  }
+
   MergeResult mergeConfigWithIncludes(
       std::string_view configDir, std::span<const std::string> systemConfigDirs, std::string_view skipFile
   ) {
-    MergeResult out;
-    std::set<std::filesystem::path> visited;
-    if (!skipFile.empty()) {
-      visited.insert(canonicalKey(std::filesystem::path(skipFile)));
+    ConfigLayerStack stack;
+    for (auto it = systemConfigDirs.rbegin(); it != systemConfigDirs.rend(); ++it) {
+      ConfigLayer layer;
+      layer.dir = std::filesystem::path(*it);
+      layer.kind = ConfigLayerKind::System;
+      layer.label = "system";
+      stack.layers.push_back(std::move(layer));
     }
-    const std::filesystem::path userDir = configDir.empty() ? std::filesystem::path{} : canonicalKey(configDir);
-
-    for (const auto& systemDir : systemConfigDirs | std::views::reverse) {
-      const std::filesystem::path dir = canonicalKey(systemDir);
-      std::error_code ec;
-      if (dir == userDir || !std::filesystem::is_directory(dir, ec) || ec) {
-        continue;
-      }
-      out.watchedDirs.push_back(dir);
-      mergeRootDir(dir, visited, out);
+    if (!configDir.empty()) {
+      ConfigLayer user;
+      user.dir = std::filesystem::path(std::string(configDir));
+      user.kind = ConfigLayerKind::Machine;
+      user.label = "machine";
+      stack.layers.push_back(std::move(user));
     }
-
-    if (!userDir.empty()) {
-      mergeRootDir(std::filesystem::path(configDir), visited, out);
-    }
-    return out;
+    return mergeConfigLayers(stack, skipFile);
   }
 
 } // namespace noctalia::config

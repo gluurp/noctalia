@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <string_view>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -93,6 +94,13 @@ bool IpcService::start() {
     return false;
   }
 
+  if (::chmod(m_socketPath.c_str(), 0600) != 0) {
+    kLog.warn("IPC disabled: chmod(0600) failed: {}", std::strerror(errno));
+    ::close(fd);
+    ::unlink(m_socketPath.c_str());
+    return false;
+  }
+
   if (::listen(fd, 128) < 0) {
     kLog.warn("IPC disabled: listen() failed: {}", std::strerror(errno));
     ::close(fd);
@@ -165,6 +173,13 @@ void IpcService::dispatch() {
     const int connFd = ::accept4(m_listenFd, nullptr, nullptr, SOCK_CLOEXEC);
     if (connFd < 0) {
       break; // EAGAIN / EWOULDBLOCK — no more pending connections
+    }
+    struct ucred cred {};
+    socklen_t credLen = sizeof(cred);
+    if (::getsockopt(connFd, SOL_SOCKET, SO_PEERCRED, &cred, &credLen) != 0 || cred.uid != ::getuid()) {
+      kLog.warn("IPC rejected connection from another user");
+      ::close(connFd);
+      continue;
     }
     handleConnection(connFd);
     ::close(connFd);
@@ -316,7 +331,7 @@ std::string IpcService::executeParsed(const std::string& command, const std::str
 std::string IpcService::resolveSocketPath() {
   const char* runtime = std::getenv("XDG_RUNTIME_DIR");
   if (runtime == nullptr || runtime[0] == '\0') {
-    runtime = "/tmp";
+    return {};
   }
   const char* display = std::getenv("WAYLAND_DISPLAY");
   if (display == nullptr || display[0] == '\0') {
